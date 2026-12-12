@@ -36,7 +36,7 @@ sequenceDiagram
     W->>D: Publish selected passages and set evidence_ready
     B->>A: Poll the current workspace
     A->>D: Read documents, chat list, and active chat history
-    A-->>B: Evidence previews are available
+    A-->>B: Links to matching passages are available
     opt Candidate excerpts are present
         W->>O: Select numbered excerpts with Qwen3
         O-->>W: Return structured excerpt IDs and missing-evidence flag
@@ -46,7 +46,7 @@ sequenceDiagram
     A-->>B: Cited answer, evidence gap, or retryable failure
     B->>A: Open a citation
     A->>D: Read the cited chunk and adjacent chunks in the same document
-    A-->>B: Extracted text and location
+    A-->>B: Extracted passage and original-page or paragraph context
 ```
 
 A normal turn can use up to two earlier completed questions from the same chat that share a source with the current scope. For short references such as “they” or “again,” retrieval can append part of the latest matching question to the embedding input. The generator receives the matching earlier questions and the current retrieved excerpts. It can only cite IDs constructed for the current turn.
@@ -59,7 +59,7 @@ A normal turn can use up to two earlier completed questions from the same chat t
 | Document | Source metadata, a SHA-256 content hash for deduplication, indexing status, and parser or extraction details. |
 | Passage | An ordered chunk linked to one document. Exact extracted text, a normalized search string, a page or paragraph locator, and a tagged float32 vector are stored together. |
 | Turn and turn sources | The user question and its chat, the submitted scope and eligible source IDs, the idempotency key, and the result or error. |
-| Evidence | An ordered mapping from a turn’s displayed citation numbers to retrieved passages. Preview evidence can exist before a final answer. |
+| Evidence | An ordered mapping from internal citation IDs to retrieved passages. The UI uses the mapping for review links while the turn runs and inline citation links in the answer. |
 | Job | A queued or claimed indexing or answering job with its target, status, timings, and failure code. |
 
 The worker indexes one PDF page or TXT paragraph at a time, splitting long sections into chunks near 540 characters with a short overlap. It uses small batches with Ollama’s embedding truncation disabled. Sections that exceed the model context are split further. Search checks the stored embedding identity before comparing vectors. The reader can display an exact passage without embedding a query.
@@ -77,9 +77,10 @@ The [interactive API reference](http://127.0.0.1:8765/docs) is available while t
 | `GET /api/runtime` | Check if the configured local model tags are available. |
 | `POST /api/documents`, `POST /api/samples` | Enqueue one multipart upload, or load the sample corpus. |
 | `GET /api/documents/{id}`, `POST /api/documents/{id}/retry`, `DELETE /api/documents/{id}` | Read source state, retry indexing, or remove the source and invalidate dependent output. |
+| `GET /api/documents/{id}/original` | Return the bytes of the ready upload. The PDF viewer uses a page fragment such as `#page=7`. |
 | `GET /api/turns?conversation_id={id}`, `POST /api/turns` | Read a chat’s turns or submit a question. Submissions without a conversation ID use the original chat. |
 | `GET /api/turns/{id}`, `POST /api/turns/{id}/retry` | Read or retry a single turn. |
-| `GET /api/passages/{id}` | Read a cited chunk and the neighboring indexed chunks from its document. |
+| `GET /api/passages/{id}` | Read a cited chunk and its neighboring indexed chunks. When an original is available, return the physical PDF page or text around the cited chunk from its original TXT paragraph. |
 
 ## Possible hosted deployment
 

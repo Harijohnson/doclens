@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from "react"
-import { CircleAlert, CircleCheck, CircleDashed, LoaderCircle, MessageSquare, SquarePen, X } from "lucide-react"
+import { CircleAlert, CircleCheck, CircleDashed, LoaderCircle, MessageSquare, SquarePen, Settings, X } from "lucide-react"
 import { IconButton } from "@/components/icon-button"
 import { Button } from "@/components/ui/button"
 import { defaultChatId, type Runtime, type Workspace } from "@/lib/api"
@@ -34,7 +34,7 @@ function titleFromQuestion(question: string) {
 }
 
 export function WorkspaceSidebar({ chats, activeChat, runtime, disabled, creating, newChat, openChat, close, titleRef, children }: Props) {
-  const runtimeLabel = runtime?.state === "ready" ? "Local models ready"
+  const runtimeLabel = runtime?.state === "ready" ? (runtime.provider === "openrouter" ? "OpenRouter selected" : "Local models ready")
     : runtime?.state === "models_missing" ? "Models needed"
     : runtime?.state === "unavailable" ? "Ollama offline" : "Checking runtime"
   const StatusIcon = runtime?.state === "ready" ? CircleCheck : runtime ? CircleAlert : CircleDashed
@@ -43,11 +43,12 @@ export function WorkspaceSidebar({ chats, activeChat, runtime, disabled, creatin
     <div className="workspace-sidebar">
       <nav className="sidebar-chats" aria-label="Chat history">
         <div className="rail-heading">
-          <h2 ref={titleRef} tabIndex={close ? -1 : undefined}>Chats</h2>
+          <h2 ref={titleRef} tabIndex={close ? -1 : undefined}>Chat history</h2>
           <div className="rail-actions">
-            <IconButton label={creating ? "Creating chat" : "New chat"} onClick={newChat} disabled={creating || disabled}>
+            <Button type="button" variant="outline" size="sm" onClick={newChat} disabled={creating || disabled}>
               {creating ? <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" /> : <SquarePen aria-hidden="true" />}
-            </IconButton>
+              {creating ? "Creating..." : "New chat"}
+            </Button>
             {close && <IconButton label="Close sidebar" onClick={close}><X aria-hidden="true" /></IconButton>}
           </div>
         </div>
@@ -69,6 +70,7 @@ export function WorkspaceSidebar({ chats, activeChat, runtime, disabled, creatin
         </ul>
       </nav>
       {children}
+      <Button asChild variant="ghost" className="mx-2 justify-start"><a href="/settings"><Settings /> Settings</a></Button>
       <p className="sidebar-footer" role="status" title={runtime?.missing.join(", ") || runtimeLabel}>
         <StatusIcon aria-hidden="true" /> {runtimeLabel}
       </p>

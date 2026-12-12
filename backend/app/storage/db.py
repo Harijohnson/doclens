@@ -1,6 +1,7 @@
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
+from threading import Lock
 
 from app.errors import RETRYABLE_INDEX
 
@@ -12,6 +13,7 @@ class Store:
     def __init__(self, data_dir: Path):
         self.path = data_dir / "workspace.sqlite3"
         self.staging = data_dir / "staging"
+        self._upload_lock = Lock()
 
     @contextmanager
     def connect(self, *, write: bool = False):
@@ -39,6 +41,12 @@ class Store:
                 connection.executescript(migration.read_text(encoding="utf-8"))
             elif version != 1:
                 raise RuntimeError("This workspace requires a different DocLens schema version.")
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS model_settings (
+                    id INTEGER PRIMARY KEY CHECK (id = 1), provider TEXT NOT NULL,
+                    ollama_model TEXT NOT NULL, openrouter_model TEXT NOT NULL, api_key TEXT NOT NULL
+                )
+            """)
         finally:
             connection.close()
 
@@ -59,7 +67,7 @@ class Store:
             """)
             staged = {
                 row["id"] for row in db.execute("SELECT id, status, error FROM documents")
-                if row["status"] == "queued" or row["error"] in RETRYABLE_INDEX
+                if row["status"] in {"queued", "ready"} or row["error"] in RETRYABLE_INDEX
             }
         for path in self.staging.glob("*.upload"):
             if path.stem not in staged:
@@ -67,3 +75,11 @@ class Store:
 
     def staged_file(self, document_id: str) -> Path:
         return self.staging / f"{document_id}.upload"
+
+    def read_upload(self, document_id: str) -> bytes:
+        with self._upload_lock:
+            return self.staged_file(document_id).read_bytes()
+
+    def discard_upload(self, document_id: str):
+        with self._upload_lock:
+            self.staged_file(document_id).unlink(missing_ok=True)

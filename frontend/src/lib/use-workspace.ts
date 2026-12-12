@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { api, defaultChatId, sourceActive, turnActive, type Runtime, type Source, type Turn, type Workspace } from "./api"
+import { api, defaultChatId, sourceActive, turnActive, type Provider, type Runtime, type Source, type Turn, type Workspace } from "./api"
 
 const activeChatKey = "doclens.workspace.chat"
 
@@ -16,6 +16,7 @@ export function useWorkspace() {
   const [loadingChat, setLoadingChat] = useState(true)
   const [runtime, setRuntime] = useState<Runtime>()
   const [disconnected, setDisconnected] = useState(false)
+  const runtimeVersion = useRef(0)
   const version = useRef(0)
   const requestPoll = useRef<() => void>(() => {})
   const activeChat = useRef(chatId)
@@ -62,9 +63,10 @@ export function useWorkspace() {
     let stopped = false
     let timer: ReturnType<typeof setTimeout>
     async function check() {
+      const checkVersion = runtimeVersion.current
       const next = await api.runtime().catch(() => undefined)
       if (stopped) return
-      setRuntime(next)
+      if (checkVersion === runtimeVersion.current) setRuntime(next)
       timer = setTimeout(check, 8000)
     }
     void check()
@@ -75,6 +77,11 @@ export function useWorkspace() {
   }, [])
 
   const refresh = useCallback(() => requestPoll.current(), [])
+
+  function modelChanged(provider: Provider, model: string) {
+    runtimeVersion.current++
+    setRuntime(current => current && ({ ...current, provider, answer_model: model }))
+  }
 
   function selectChat(id: string) {
     if (activeChat.current === id) return
@@ -111,7 +118,7 @@ export function useWorkspace() {
   }
 
   return {
-    workspace, chatId, turns, loadingChat, runtime, disconnected, refresh, selectChat,
+    workspace, chatId, turns, loadingChat, runtime, disconnected, refresh, selectChat, modelChanged,
     isActiveChat: (id: string) => activeChat.current === id, saveSources, saveTurn, removeSource,
   }
 }

@@ -1,48 +1,42 @@
-import { useState, type ReactNode } from "react"
-import { ChevronDown, ChevronRight, CircleAlert, LoaderCircle, MessageCircleMore, Quote, RotateCcw, Search } from "lucide-react"
+import type { ReactNode } from "react"
+import { BookOpen, CircleAlert, FileUp, Link2, LoaderCircle, MessageCircleMore, RotateCcw, Search } from "lucide-react"
 import { IconButton } from "@/components/icon-button"
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
 import { Button } from "@/components/ui/button"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Marker, MarkerContent } from "@/components/ui/marker"
 import { Message, MessageAvatar, MessageContent, MessageHeader } from "@/components/ui/message"
 import { MessageScroller, MessageScrollerButton, MessageScrollerContent, MessageScrollerItem, MessageScrollerProvider, MessageScrollerViewport } from "@/components/ui/message-scroller"
 import { turnActive, type Evidence, type Turn } from "@/lib/api"
 
-type OpenEvidence = (evidence: Evidence, control: HTMLButtonElement) => void
+type OpenEvidence = (evidence: Evidence, control: HTMLButtonElement, quote?: string) => void
 
 function scopeLabel(turn: Turn) {
   const names = turn.scope.sources.map(source => source.name)
-  if (turn.scope.mode === "passage") return "Exact passage" + (names[0] ? " · " + names[0] : "")
+  if (turn.scope.mode === "passage") return "Passage in " + (names[0] ?? "removed document")
   if (turn.scope.mode === "compare") return "Comparison · " + names.join(" + ")
   if (turn.scope.mode === "selected" && names.length === 1) return names[0]
-  return names.length ? names.length + (names.length === 1 ? " source" : " sources") : "Source removed"
+  return names.length ? names.length + (names.length === 1 ? " document" : " documents") : "Document removed"
 }
 
-function Citation({ evidence, onOpen }: { evidence: Evidence; onOpen: OpenEvidence }) {
-  const label = "Citation " + evidence.id + ", " + evidence.name + ", " + evidence.locator
-  return <Button variant="secondary" size="xs" className="citation" title={label} aria-label={label}
-    onClick={event => onOpen(evidence, event.currentTarget)}>{evidence.id}</Button>
+function Citation({ evidence, quote, onOpen }: { evidence: Evidence; quote?: string; onOpen: OpenEvidence }) {
+  const label = "Open cited passage from " + evidence.name + ", " + evidence.locator
+  return <IconButton label={label} tooltip={evidence.name + " · " + evidence.locator} size="icon-sm" className="citation"
+    onClick={event => onOpen(evidence, event.currentTarget, quote)}><Link2 aria-hidden="true" /></IconButton>
 }
 
-function EvidenceCards({ evidence, onOpen }: { evidence: Evidence[]; onOpen: OpenEvidence }) {
+function MatchedPassages({ evidence, onOpen }: { evidence: Evidence[]; onOpen: OpenEvidence }) {
   return (
-    <ul className="evidence-list">
-      {evidence.map(item => (
-        <li key={item.id} className="min-w-0">
-          <Button variant="ghost" className="evidence-row h-auto w-full justify-start text-left whitespace-normal"
-            onClick={event => onOpen(item, event.currentTarget)}>
-            <span className="evidence-index">{item.id}</span>
-            <span className="evidence-row-content">
-              <span className="evidence-row-heading"><span className="truncate">{item.name}</span><span className="evidence-location">{item.locator}</span></span>
-              <span className="evidence-quote">{item.preview}{item.truncated ? "…" : ""}</span>
-            </span>
-            <ChevronRight aria-hidden="true" />
-          </Button>
-        </li>
-      ))}
-    </ul>
+    <div className="matched-passages" role="group" aria-label="Matched passages">
+      <span>Review passages</span>
+      {evidence.map(item => {
+        const location = item.name + " · " + item.locator
+        return <Button key={item.id} variant="outline" size="sm" title={location} aria-label={"Open matched passage from " + location}
+          onClick={event => onOpen(item, event.currentTarget)}>
+          <Link2 data-icon="inline-start" aria-hidden="true" /> {item.locator}
+        </Button>
+      })}
+    </div>
   )
 }
 
@@ -58,9 +52,9 @@ function TurnAnswer({ turn, onOpen }: { turn: Turn; onOpen: OpenEvidence }) {
       {outcome === "insufficient_evidence" && (
         <p className="answer-gap"><CircleAlert aria-hidden="true" /> Insufficient evidence</p>
       )}
-      {claims.length > 0 && (
+      {!format && claims.length > 0 && (
         <p className="text-xs font-medium text-muted-foreground">
-          {excerpts ? "Source excerpts" : "Earlier AI answer. Check against the sources."}
+          Earlier AI answer. Check against the documents.
         </p>
       )}
       {groups.map((side, index) => {
@@ -75,7 +69,7 @@ function TurnAnswer({ turn, onOpen }: { turn: Turn; onOpen: OpenEvidence }) {
                 {excerpts ? <q>{item.text}</q> : item.text}
                 {item.citations.map(id => {
                   const evidence = turn.evidence.find(entry => entry.id === id)
-                  return evidence && <Citation key={id} evidence={evidence} onOpen={onOpen} />
+                  return evidence && <Citation key={id} evidence={evidence} quote={excerpts ? item.text : undefined} onOpen={onOpen} />
                 })}
               </p>
             ))}
@@ -88,7 +82,7 @@ function TurnAnswer({ turn, onOpen }: { turn: Turn; onOpen: OpenEvidence }) {
 }
 
 const pendingStatus: Partial<Record<Turn["status"], string>> = {
-  queued: "Queued…", retrieving: "Searching sources…", evidence_ready: "Selecting source excerpts…",
+  queued: "Waiting in queue…", retrieving: "Searching documents…", evidence_ready: "Preparing your answer…",
 }
 
 function TurnEntry({ turn, onOpen, retry, widen }: {
@@ -96,7 +90,6 @@ function TurnEntry({ turn, onOpen, retry, widen }: {
 }) {
   const pending = pendingStatus[turn.status]
   const retryable = turn.status === "failed" || turn.status === "interrupted"
-  const [reviewed, setReviewed] = useState<boolean>()
   return (
     <article className="turn-entry" aria-label="Research turn">
       <Message align="end">
@@ -106,7 +99,7 @@ function TurnEntry({ turn, onOpen, retry, widen }: {
         </MessageContent>
       </Message>
       {turn.status === "removed" ? (
-        <Marker variant="border" role="status"><MarkerContent>Answer removed with a source</MarkerContent></Marker>
+        <Marker variant="border" role="status"><MarkerContent>Answer removed with its document</MarkerContent></Marker>
       ) : (
         <Message align="start">
           <MessageAvatar className="self-start"><span className="assistant-mark"><MessageCircleMore aria-hidden="true" /></span></MessageAvatar>
@@ -122,7 +115,7 @@ function TurnEntry({ turn, onOpen, retry, widen }: {
                   )}
                   <TurnAnswer turn={turn} onOpen={onOpen} />
                   {turn.status === "insufficient_evidence" && turn.scope.mode !== "all" && (
-                    <IconButton className="self-start" label="Search all ready sources" onClick={() => widen(turn)}><Search aria-hidden="true" /></IconButton>
+                    <IconButton className="self-start" label="Search all ready documents" onClick={() => widen(turn)}><Search aria-hidden="true" /></IconButton>
                   )}
                   {retryable && (
                     <div className="turn-failure">
@@ -130,27 +123,7 @@ function TurnEntry({ turn, onOpen, retry, widen }: {
                       <IconButton label="Retry answer" onClick={() => retry(turn)}><RotateCcw aria-hidden="true" /></IconButton>
                     </div>
                   )}
-                  {turn.evidence.length > 0 && (
-                    <Collapsible className="flex flex-col gap-2" open={reviewed ?? Boolean(pending || retryable)}
-                      onOpenChange={setReviewed}>
-                      {pending ? (
-                        <p className="evidence-status" role="status"><Quote aria-hidden="true" /> Evidence found</p>
-                      ) : (
-                      <CollapsibleTrigger asChild>
-                        <Button variant="ghost" size="sm" className="reviewed-trigger">
-                          <Quote data-icon="inline-start" /> Retrieved evidence <span>({turn.evidence.length})</span>
-                          <ChevronDown data-icon="inline-end" />
-                        </Button>
-                      </CollapsibleTrigger>
-                      )}
-                      <CollapsibleContent>
-                        <EvidenceCards evidence={turn.evidence} onOpen={(item, control) => {
-                          setReviewed(true)
-                          onOpen(item, control)
-                        }} />
-                      </CollapsibleContent>
-                    </Collapsible>
-                  )}
+                  {(pending || retryable) && turn.evidence.length > 0 && <MatchedPassages evidence={turn.evidence} onOpen={onOpen} />}
                 </div>
               </BubbleContent>
             </Bubble>
@@ -184,18 +157,41 @@ export function Conversation({ turns, onOpen, retry, widen, children }: {
   )
 }
 
-export function Welcome({ ready }: { ready: boolean }) {
+type WelcomeProps = {
+  ready: boolean
+  processing: boolean
+  disabled: boolean
+  sampling: boolean
+  showSuggestions: boolean
+  onUpload: () => void
+  onSample: () => void
+  onSuggest: (question: string) => void
+}
+
+export function Welcome({ ready, processing, disabled, sampling, showSuggestions, onUpload, onSample, onSuggest }: WelcomeProps) {
   return (
-    <Empty className="m-auto px-0 py-7">
-      <EmptyHeader className="max-w-lg gap-2.5">
-        <EmptyMedia variant="icon" className="size-14 rounded-2xl bg-secondary text-primary [&_svg:not([class*='size-'])]:size-7">
-          <MessageCircleMore strokeWidth={1.6} aria-hidden="true" />
+    <Empty className="m-auto gap-5 px-0 py-7">
+      <EmptyHeader className="max-w-lg gap-3">
+        <EmptyMedia variant="icon" className="size-14 rounded-2xl bg-secondary text-primary [&_svg]:size-7">
+          <BookOpen strokeWidth={1.6} aria-hidden="true" />
         </EmptyMedia>
-        <EmptyTitle role="heading" aria-level={1} className="text-[clamp(1.875rem,3.6vw,2.875rem)] leading-[1.12] font-[650] tracking-[-0.055em]">Ask your documents</EmptyTitle>
-        <EmptyDescription className="max-w-[42ch]">{ready ? "Ask a question, then open a citation to read the original passage."
-          : "Attach a PDF or text file to ask questions and find cited passages."}</EmptyDescription>
+        <EmptyTitle role="heading" aria-level={1} className="text-balance text-[clamp(1.75rem,3.4vw,2.75rem)] leading-tight font-semibold tracking-[-0.05em]">
+          {ready ? "Ask about your documents" : processing ? "Preparing your documents" : "Start with a document"}
+        </EmptyTitle>
+        <EmptyDescription className="max-w-[42ch]">
+          {ready ? "Follow a citation in an answer to read the original passage."
+            : processing ? "You can draft a question while your documents are being indexed."
+            : "Add a PDF or text file to ask questions and see where each answer comes from."}
+        </EmptyDescription>
       </EmptyHeader>
+      {!ready && !processing && <div className="flex flex-wrap justify-center gap-2">
+        <Button onClick={onUpload} disabled={disabled}><FileUp data-icon="inline-start" />Upload documents</Button>
+        <Button onClick={onSample} disabled={disabled || sampling} variant="outline">{sampling ? "Loading examples..." : "Try example documents"}</Button>
+      </div>}
+      {ready && showSuggestions && <div className="flex flex-wrap justify-center gap-2">
+        <Button variant="outline" onClick={() => onSuggest("What are the main findings?")}>Explore main findings</Button>
+        <Button variant="outline" onClick={() => onSuggest("What limitations are mentioned?")}>Find limitations</Button>
+      </div>}
     </Empty>
   )
 }
-

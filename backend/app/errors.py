@@ -4,6 +4,14 @@ RETRYABLE_INDEX = {
 }
 
 MESSAGES = {
+    "cloud_key": "Enter an active OpenRouter inference key beginning with sk-or- in Settings.",
+    "cloud_access": "OpenRouter denied access. Check your account permissions and model access.",
+    "cloud_verify": "Could not verify the key with OpenRouter. Check connectivity and try saving again.",
+    "settings_changed": "Another session changed the saved key. Reload Settings and try again.",
+    "cloud_credit": "OpenRouter reported insufficient credit for this model.",
+    "cloud_request": "OpenRouter could not complete the request. Check the selected model and retry.",
+    "cloud_catalog": "OpenRouter's model list is unavailable. Enter a model ID or try again later.",
+    "invalid_local_tag": "Enter a local Ollama model with an explicit tag, such as qwen3:1.7b.",
     "too_large": "Choose a file under 15 MB.",
     "too_many_pages": "Choose a PDF with at most 100 pages.",
     "unsupported": "Choose a text-based PDF or a UTF-8 TXT file.",
@@ -13,6 +21,7 @@ MESSAGES = {
     "encrypted_pdf": "Unlock this PDF before uploading it.",
     "scanned_pdf": "This PDF has no extractable text. Upload an OCR copy or a TXT export.",
     "missing_upload": "The staged file is unavailable. Remove this source and upload it again.",
+    "missing_original": "Upload the same file again to restore the original document.",
     "runtime_unavailable": "Start Ollama on this computer and retry.",
     "model_missing": "Pull the configured local Ollama models and retry.",
     "model_timeout": "Ollama took too long to respond. Retry when it is ready.",

@@ -8,7 +8,7 @@ Set application variables in the PowerShell window that starts FastAPI. Set Olla
 
 | Application variable | Default | Purpose |
 | --- | --- | --- |
-| `DOCLENS_DATA_DIR` | `.doclens` under the repository root | Holds `workspace.sqlite3` and `staging/`. Use another directory to start a separate workspace. |
+| `DOCLENS_DATA_DIR` | `.doclens` under the repository root | Holds `workspace.sqlite3` and the original uploads in `staging/`. Use another directory to start a separate workspace. |
 | `DOCLENS_OLLAMA_PORT` | `11434` | Port for the Ollama client at `127.0.0.1`. Match a custom `OLLAMA_HOST` port if you set one. |
 | `DOCLENS_EMBEDDING_MODEL` | `all-minilm:22m` | Model tag recorded with indexed vectors. Re-upload affected documents after a tag or digest change. |
 | `DOCLENS_ANSWER_MODEL` | `qwen3:1.7b` | Model tag used to select excerpts. Model tags must be explicit and local. |
@@ -35,7 +35,8 @@ Open the local Vite address. Vite proxies `/api` to FastAPI on port 8765. To tes
 | Scan or unreadable PDF | Upload an OCR export with extractable text. If only some pages can be parsed, DocLens reports the number of pages that produced text. |
 | Embedding model changed | Remove and re-upload affected sources to rebuild their vectors with the current tag and digest. Review the removal confirmation before proceeding. |
 | Question failed with evidence visible | Read the retrieved passages, then use **Retry answer** if the runtime is ready. The retry uses the saved scope and can reuse already committed evidence. |
-| Indexing was interrupted | Use **Retry indexing** if the app kept the staged file. If the stage is unavailable, remove the failed source and re-upload it. |
+| Original unavailable in Evidence | Upload the same file again and reopen the passage. DocLens matches the file by content and reuses existing citations. |
+| Indexing was interrupted | Use **Retry indexing** if the app kept the uploaded file. If the file is unavailable, remove the failed document and re-upload it. |
 | Turn stays queued | Another job can be using the single worker. Check the active indexing and answer states and wait for the earlier job to finish. |
 
 On restart, the application marks work that was in progress as interrupted and can still claim jobs that were queued. A late job cannot commit output after the source or its job is invalidated. Read [the security policy](../../SECURITY.md#removal-and-retention) before treating removal as a retention control.

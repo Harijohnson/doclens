@@ -23,6 +23,11 @@ def normalize(text: str) -> str:
     return " ".join(text.split())
 
 
+def text_paragraphs(text: str) -> list[str]:
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    return [part.strip() for part in re.split(r"\n[ \t]*\n", text) if part.strip()]
+
+
 def extract(path: Path, kind: str) -> tuple[list[Extract], int | None, str | None]:
     if kind == "txt":
         try:
@@ -31,7 +36,7 @@ def extract(path: Path, kind: str) -> tuple[list[Extract], int | None, str | Non
             raise Problem("invalid_text") from None
         if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", text):
             raise Problem("invalid_text")
-        sections = [part.strip() for part in re.split(r"\n[ \t]*\n", text) if part.strip()]
+        sections = text_paragraphs(text)
         if not sections:
             raise Problem("empty_file")
         return [Extract(f"Paragraph {i}", text) for i, text in enumerate(sections, 1)], None, None

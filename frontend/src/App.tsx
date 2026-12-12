@@ -1,5 +1,6 @@
+import { ModelPicker } from "@/components/model-picker"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
-import { ArrowUp, Check, ChevronDown, CircleAlert, FolderOpen, GitCompareArrows, Layers3, Lightbulb, LoaderCircle, MessageCircleMore, MessageSquareText, Paperclip, Quote, Search, SlidersHorizontal, Trash2, X } from "lucide-react"
+import { ArrowUp, Check, ChevronDown, CircleAlert, FolderOpen, GitCompareArrows, Layers3, Menu, LoaderCircle, MessageCircleMore, Paperclip, Quote, SlidersHorizontal, Trash2, X } from "lucide-react"
 import { Conversation, Welcome } from "@/components/conversation"
 import { IconButton } from "@/components/icon-button"
 import { EvidenceReader, type OpenReader } from "@/components/reader"
@@ -13,7 +14,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { Textarea } from "@/components/ui/textarea"
-import { api, defaultChatId, errorMessage, turnActive, type Evidence, type Passage, type Scope, type Source, type Turn } from "@/lib/api"
+import { api, defaultChatId, errorMessage, sourceActive, turnActive, type Evidence, type Passage, type Scope, type Source, type Turn } from "@/lib/api"
 import { useWorkspace } from "@/lib/use-workspace"
 
 const readerQuery = "(min-width: 1100px)"
@@ -92,10 +93,10 @@ export default function App() {
   const eligible = activeFocus || selectedReady.length > 0
   const canSend = Boolean(eligible && draft.trim() && !isWorking && !sending && !disconnected && !loadingChat)
   const scopeText = activeFocus?.mode === "passage" ? activeFocus.passage.locator + " only"
-    : activeFocus?.mode === "compare" ? "Comparing 2 sources"
-    : selected === null ? ready.length ? "All ready sources" : "No ready sources"
+    : activeFocus?.mode === "compare" ? "Comparing 2 documents"
+    : selected === null ? ready.length ? "All ready documents" : "No ready documents"
     : selectedReady.length === 1 ? selectedReady[0].name
-    : selectedReady.length + " selected sources"
+    : selectedReady.length + " documents selected"
   const scopeDetail = activeFocus?.mode === "compare"
     ? activeFocus.ids.map(id => ready.find(source => source.id === id)?.name).join(" + ")
     : activeFocus?.mode === "passage" ? activeFocus.passage.name + " · " + activeFocus.passage.locator
@@ -153,7 +154,9 @@ export default function App() {
         state.saveSources([result.document])
         setUploads(current => result.duplicate
           ? current.map(item => item.id !== entry.id ? item : {
-            ...item, uploading: false, problem: "Already in Sources as " + result.document.name + ".",
+            ...item, uploading: false, problem: result.restored
+              ? "Original restored for " + result.document.name + "."
+              : "Already uploaded as " + result.document.name + ".",
           })
           : current.filter(item => item.id !== entry.id))
       } catch (error) {
@@ -176,20 +179,20 @@ export default function App() {
     }
   }
 
-  async function loadPassage(evidence: Evidence) {
+  async function loadPassage(evidence: Evidence, quote?: string) {
     const ticket = ++eventSequence.current
-    setReader({ evidence })
+    setReader({ evidence, quote })
     try {
       const passage = await api.passage(evidence.passage_id)
-      if (eventSequence.current === ticket) setReader({ evidence, passage })
+      if (eventSequence.current === ticket) setReader({ evidence, quote, passage })
     } catch (error) {
-      if (eventSequence.current === ticket) setReader({ evidence, error: errorMessage(error) })
+      if (eventSequence.current === ticket) setReader({ evidence, quote, error: errorMessage(error) })
     }
   }
 
-  function openEvidence(evidence: Evidence, control: HTMLButtonElement) {
+  function openEvidence(evidence: Evidence, control: HTMLButtonElement, quote?: string) {
     citeInitiator.current = control
-    void loadPassage(evidence)
+    void loadPassage(evidence, quote)
     if (wide) requestAnimationFrame(() => readerTitle.current?.focus({ preventScroll: true }))
   }
 
@@ -309,14 +312,14 @@ export default function App() {
     close: () => closeReader(),
     ask: (passage: Passage) => { updateFocus({ mode: "passage", passage }, selected); closeReader(true) },
     search: (passage: Passage) => { updateFocus(null, [passage.document_id]); closeReader(true) },
-    retry: () => { if (shownReader) void loadPassage(shownReader.evidence) },
+    retry: () => { if (shownReader) void loadPassage(shownReader.evidence, shownReader.quote) },
   }
   const hint = disconnected ? "Reconnecting to your local workspace…"
     : isWorking ? "You can draft while the current answer runs."
-    : !eligible ? (ready.length ? "Select a ready source to send a question." : "PDF or TXT · Up to 15 MB per file")
+    : !eligible ? (ready.length ? "Select a document to send a question." : "PDF or TXT · Up to 15 MiB per file")
     : "Enter to send · Shift + Enter for a new line"
   const suggestions = (question: string) => {
-    setDraft(current => current || question)
+    setDraft(question)
     focusComposer()
   }
 
@@ -344,7 +347,7 @@ export default function App() {
         <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
           <SheetTrigger asChild>
             <Button type="button" variant="ghost" className="app-identity mobile-brand h-11 rounded-lg px-1.5"
-              aria-label="DocLens, open sidebar" title="Open sidebar">{brand}</Button>
+              aria-label="DocLens, open sidebar" title="Open sidebar"><Menu aria-hidden="true" />{brand}</Button>
           </SheetTrigger>
           <SheetContent side="left" showCloseButton={false}
             className="mobile-sidebar gap-0 data-[side=left]:w-full data-[side=left]:max-w-[22rem] data-[side=left]:sm:max-w-[22rem]"
@@ -369,7 +372,7 @@ export default function App() {
               sidebarReturnControl.current = null
             }}>
             <SheetTitle className="sr-only">Workspace sidebar</SheetTitle>
-            <SheetDescription className="sr-only">Switch chats and manage notebook sources.</SheetDescription>
+            <SheetDescription className="sr-only">Switch chats and manage notebook documents.</SheetDescription>
             {renderSidebar(() => setSidebarOpen(false))}
           </SheetContent>
         </Sheet>
@@ -388,7 +391,10 @@ export default function App() {
           ) : (
             <Conversation key={chatId} turns={turns} onOpen={openEvidence} retry={turn => void retryTurn(turn)}
               widen={turn => { setDraft(current => current || turn.question); showSearch(null) }}>
-              <Welcome ready={ready.length > 0} />
+              <Welcome ready={ready.length > 0}
+                processing={uploads.some(item => item.uploading) || sources.some(sourceActive)}
+                disabled={!workspace || disconnected} sampling={sampling} onUpload={picker} onSample={loadSamples}
+                showSuggestions={Boolean(eligible && !draft.trim())} onSuggest={suggestions} />
             </Conversation>
           )}
           <div className="composer-area">
@@ -396,9 +402,9 @@ export default function App() {
               <FieldGroup>
                 <Field className="composer gap-1">
                   <FieldLabel htmlFor="question" className="sr-only">Question</FieldLabel>
-                  <Textarea ref={composer} id="question" rows={1} maxLength={1200} value={draft} aria-describedby="composer-hint"
+                  <Textarea ref={composer} id="question" rows={1} maxLength={1200} value={draft} aria-describedby="composer-model composer-hint"
                     className="min-h-10 max-h-35 border-0 bg-transparent px-2.5 pt-2 pb-1 text-base/6 shadow-none focus-visible:ring-0 md:text-sm/6"
-                    placeholder="Ask a question about your sources…"
+                    placeholder="Ask a question about your documents…"
                     onChange={event => setDraft(event.currentTarget.value)}
                     onKeyDown={event => {
                       if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -410,36 +416,20 @@ export default function App() {
                     <IconButton label="Upload documents" tooltip="Upload PDF or TXT files" disabled={!workspace || disconnected} onClick={picker}>
                       <Paperclip aria-hidden="true" />
                     </IconButton>
-                    {!loadingChat && !turns.length && ready.length > 0 && (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <IconButton label="Suggested questions"><Lightbulb aria-hidden="true" /></IconButton>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start" side="top" onCloseAutoFocus={runMenuAction}>
-                          <DropdownMenuGroup>
-                            <DropdownMenuItem onSelect={() => { menuAction.current = () => suggestions("What are the main findings in these sources?") }}>
-                              <MessageSquareText /> Explore the main findings
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => { menuAction.current = () => suggestions("What limitations do the sources mention?") }}>
-                              <Search /> Find the limitations
-                            </DropdownMenuItem>
-                          </DropdownMenuGroup>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    )}
                     <div className="composer-scope">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <IconButton ref={scopeControl} label={"Search scope: " + scopeDetail} tooltip="Change search scope"
+                          <Button ref={scopeControl} type="button" size="sm" className="min-w-0 gap-1.5" aria-label={"Documents to search: " + scopeDetail} title={scopeDetail}
                             variant={activeFocus || selected !== null ? "secondary" : "ghost"} disabled={!ready.length}>
                             {activeFocus?.mode === "passage" ? <Quote aria-hidden="true" />
                               : activeFocus?.mode === "compare" ? <GitCompareArrows aria-hidden="true" />
                               : <SlidersHorizontal aria-hidden="true" />}
-                          </IconButton>
+                            <span className="scope-caption">{scopeText}</span><ChevronDown aria-hidden="true" />
+                          </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="start" side="top" onCloseAutoFocus={runMenuAction}>
                           <DropdownMenuGroup>
-                            <DropdownMenuItem onSelect={() => { menuAction.current = () => showSearch(null) }}><Layers3 /> All ready sources</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => { menuAction.current = () => showSearch(null) }}><Layers3 /> All ready documents</DropdownMenuItem>
                             <DropdownMenuItem onSelect={() => {
                               menuAction.current = () => {
                                 updateFocus(null, sidebarSelected)
@@ -448,16 +438,16 @@ export default function App() {
                                   setSidebarOpen(true)
                                 } else document.querySelector<HTMLButtonElement>(".desktop-sidebar .source-bulk [role='checkbox']")?.focus()
                               }
-                            }}><FolderOpen /> Select sources in library</DropdownMenuItem>
+                            }}><FolderOpen /> Choose documents</DropdownMenuItem>
                             <DropdownMenuItem disabled={ready.length < 2} onSelect={() => {
                               menuAction.current = () => startCompare(ready[0], scopeControl.current)
-                            }}><GitCompareArrows /> Compare two sources</DropdownMenuItem>
+                            }}><GitCompareArrows /> Compare two documents</DropdownMenuItem>
                           </DropdownMenuGroup>
                         </DropdownMenuContent>
                       </DropdownMenu>
-                      <span className="scope-caption" title={scopeDetail} aria-live="polite">{scopeText}</span>
-                      {activeFocus && <IconButton label="Clear focused scope" onClick={() => { updateFocus(null, null); scopeControl.current?.focus() }}><X aria-hidden="true" /></IconButton>}
+                      {activeFocus && <IconButton label="Search all ready documents" onClick={() => { updateFocus(null, null); scopeControl.current?.focus() }}><X aria-hidden="true" /></IconButton>}
                     </div>
+                    <ModelPicker runtime={runtime} disabled={disconnected || isWorking || sending} onSaved={state.modelChanged} />
                     <IconButton className="composer-send" variant="default" type="submit" disabled={!canSend} label="Send question">
                       {sending ? <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" /> : <ArrowUp aria-hidden="true" />}
                     </IconButton>
@@ -494,16 +484,16 @@ export default function App() {
           } else sourceAction.current?.focus({ preventScroll: true })
         }}>
           <DialogHeader>
-            <DialogTitle>Compare two sources</DialogTitle>
-            <DialogDescription>Choose a second source, then enter the comparison topic in the conversation.</DialogDescription>
+            <DialogTitle>Compare two documents</DialogTitle>
+            <DialogDescription>Choose two documents, then ask a question about both.</DialogDescription>
           </DialogHeader>
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="first-source">First source</FieldLabel>
+              <FieldLabel htmlFor="first-source">First document</FieldLabel>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button id="first-source" variant="outline" className="justify-between">
-                    <span className="truncate">{comparison?.name ?? "Choose a source"}</span>
+                    <span className="truncate">{comparison?.name ?? "Choose a document"}</span>
                     <ChevronDown data-icon="inline-end" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -520,11 +510,11 @@ export default function App() {
               </DropdownMenu>
             </Field>
             <Field>
-              <FieldLabel htmlFor="second-source">Second source</FieldLabel>
+              <FieldLabel htmlFor="second-source">Second document</FieldLabel>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button id="second-source" variant="outline" className="justify-between">
-                    <span className="truncate">{ready.find(source => source.id === compareWith)?.name ?? "Choose a source"}</span>
+                    <span className="truncate">{ready.find(source => source.id === compareWith)?.name ?? "Choose a document"}</span>
                     <ChevronDown data-icon="inline-end" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -538,7 +528,7 @@ export default function App() {
             </Field>
           </FieldGroup>
           <DialogFooter>
-            <IconButton label="Use these sources" variant="default"
+            <IconButton label="Use these documents" variant="default"
               disabled={!comparison || !ready.some(source => source.id === compareWith) || !ready.some(source => source.id === comparison.id)}
               onClick={() => {
                 if (!comparison || !compareWith) return
@@ -558,7 +548,7 @@ export default function App() {
           else focusComposer()
         }}>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove this source?</AlertDialogTitle>
+            <AlertDialogTitle>Remove this document?</AlertDialogTitle>
             <AlertDialogDescription>
               DocLens will remove {removal?.name} and any answers that used it. Your questions and the original file will be kept.
             </AlertDialogDescription>
@@ -567,7 +557,7 @@ export default function App() {
             <AlertDialogCancel disabled={removing}>Cancel</AlertDialogCancel>
             <Button variant="destructive" onClick={() => void removeSource()} disabled={removing}>
               {removing ? <LoaderCircle data-icon="inline-start" className="motion-safe:animate-spin" /> : <Trash2 data-icon="inline-start" />}
-              {removing ? "Removing…" : "Remove source"}
+              {removing ? "Removing…" : "Remove document"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

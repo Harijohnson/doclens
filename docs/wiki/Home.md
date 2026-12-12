@@ -4,33 +4,35 @@
 
 ## Add and select documents
 
-Use the paperclip **Upload documents** action in the chat composer or the **Add sources** button in the Sources sidebar. You can also drop PDFs or text files into the Sources section. Uploads can finish independently. Check the status beside a source while DocLens indexes it. A ready source can be used in a question.
+Use the paperclip **Upload documents** action in the chat composer or the upload button in **Documents**. You can also drop PDFs or text files into the Documents section. Uploads can finish independently. Check the status beside a document while DocLens indexes it. A ready document can be used in a question.
 
-Select or clear a document using its filename or checkbox. The checkbox above the list selects or clears all ready sources, and the count shows how many are selected. The composer displays the scope that will apply to the next question. On a smaller screen, tap **DocLens** to open the sidebar. Chats and Sources each scroll independently when their lists grow.
+Select or clear a document using its filename or checkbox. The checkbox above the list selects or clears all ready documents, and the count shows how many are selected. The composer displays the scope that will apply to the next question. On a smaller screen, tap **DocLens** to open the sidebar. Chat history and Documents each scroll independently when their lists grow.
 
 ## Ask questions and check evidence
 
 | Goal | Action |
 | --- | --- |
-| Search the whole library | Choose **All ready sources** in the composer’s scope menu. |
-| Search a subset | Select ready files under Sources, or choose **Search source** from a file’s three-dot menu. |
-| Read the evidence | Expand **Retrieved evidence** or open a citation in the answer. The reader shows the passage with its page or paragraph locator and any previous or next indexed chunk. |
-| Ask about one passage | Open a citation and choose **Ask about this passage**. The composer shows the passage locator until you clear or change the scope. |
-| Compare papers | Choose **Compare sources** in a source’s action menu or **Compare two sources** in the scope menu. Pick two ready sources, then ask a particular question about both. |
+| Search the whole library | Choose **All ready documents** in the composer’s search menu. |
+| Search a subset | Select ready files under Documents, or choose **Ask about this document** from a file’s three-dot menu. |
+| Read the evidence | Select a link icon in the answer. Evidence highlights the quoted text. Use **Open PDF page** to jump to that page in the original PDF, or read the original TXT paragraph in the panel. |
+| Ask about one passage | Open a link and choose **Ask about this passage**. The composer shows the passage locator until you change the search. |
+| Compare papers | Choose **Compare documents** in a document’s action menu or **Compare two documents** in the search menu. Pick two ready documents, then ask a particular question about both. |
 
-A question can show evidence before the answer finishes. If the answer shows an evidence gap, read the available passages and check whether the source or question scope needs to change. Some previews can be relevant to the search without being used in the final answer.
+Use **Review passages** while an answer is processing to open matching passages. The finished answer links to the passages used for its quotes. If the answer reports an evidence gap, check the document selection and try a more specific question.
+
+Older documents may show a saved excerpt and a message asking for the original. Upload the same file again and reopen the citation to restore the PDF link or original TXT context. The restored file keeps its existing source and citation IDs.
 
 ## Use multiple chats
 
-Choose **New chat** in the Chats section. The first submitted question supplies the title. Select an earlier chat in the sidebar to pick up its conversation. Chats share the source library and keep separate question history. Drafts are kept by chat in browser session storage.
+Choose **New chat** in Chat history. The first submitted question supplies the title. Select an earlier chat in the sidebar to pick up its conversation. Chats share the document library and keep separate question history. Drafts are kept by chat in browser session storage.
 
-Removing a file from Sources affects the shared library. The confirmation explains that answers depending on that source are cleared across chats. Original questions and files on your computer remain available. [Data retention](../../SECURITY.md#removal-and-retention)
+Removing a file from Documents affects the shared library. The confirmation explains that answers depending on that document are cleared across chats. Original questions and files on your computer remain available. [Data retention](../../SECURITY.md#removal-and-retention)
 
 ## Try the fictional sample notebook
 
-1. In Sources, choose **Try sample sources** while the library has no ready sources.
+1. In Documents, choose **Try example documents** while the library has no ready documents.
 2. Ask “How many word pairs did each group recall after seven days?”
-3. Open a citation and read the cited passage. Choose **Ask about this passage** and ask “Did they test again after a month?”
-4. Choose **Compare sources** on one of the PDFs, select the other study, and ask how each tested delayed recall.
+3. Open a link in the answer and read the highlighted text. Choose **Ask about this passage** and ask “Did they test again after a month?”
+4. Choose **Compare documents** on one of the PDFs, select the other study, and ask how each tested delayed recall.
 
 The [fixture expectations](../../eval/cases.json) show the intended answers and locations. The [evaluation results](../../eval/RESULTS.md) describe where the model missed or selected incomplete evidence.

@@ -56,30 +56,30 @@ export function Sources(props: Props) {
         if (!props.disabled) props.upload(Array.from(event.dataTransfer.files))
       }}>
       <div className="rail-heading">
-        <h2>Sources</h2>
+        <h2>Documents</h2>
         <div className="rail-actions">
           {props.samples && (
-            <IconButton label={props.sampling ? "Loading sample sources" : "Try sample sources"} disabled={props.disabled || props.sampling} onClick={props.samples}>
+            <IconButton label={props.sampling ? "Loading example documents" : "Try example documents"} disabled={props.disabled || props.sampling} onClick={props.samples}>
               {props.sampling ? <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" /> : <FlaskConical aria-hidden="true" />}
             </IconButton>
           )}
-          <IconButton label="Add sources" tooltip="Add PDF or TXT sources" className="source-add" onClick={props.openPicker} disabled={props.disabled}><Plus aria-hidden="true" /></IconButton>
+          <IconButton label="Upload to document library" tooltip="Upload documents" className="source-add" onClick={props.openPicker} disabled={props.disabled}><Plus aria-hidden="true" /></IconButton>
         </div>
       </div>
       {ready > 0 && (
         <div className="source-bulk">
-          <Checkbox id={idPrefix + "-all"} aria-label="Select all ready sources" aria-describedby={idPrefix + "-selection"}
+          <Checkbox id={idPrefix + "-all"} aria-label="Select all ready documents" aria-describedby={idPrefix + "-selection"}
             className="data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground"
             checked={selection} onCheckedChange={checked => props.toggleAll(checked === true)} />
           <label htmlFor={idPrefix + "-all"} id={idPrefix + "-selection"} aria-live="polite">{props.selected.length} of {ready} selected</label>
         </div>
       )}
-      <div className="rail-scroll" tabIndex={0} role="region" aria-label="Sources list">
+      <div className="rail-scroll" tabIndex={0} role="region" aria-label="Document library">
         {!props.sources.length && !props.uploads.length && (
           <p className="library-empty">Drop PDFs or text files here.</p>
         )}
         {props.sources.length > 0 && (
-          <ul className="sources-list" aria-label="Notebook sources">
+          <ul className="sources-list" aria-label="Notebook documents">
             {props.sources.map(source => (
               <li key={source.id}>
                 <Attachment size="xs" className="source-row w-full gap-1 rounded-lg border-transparent bg-transparent focus-within:bg-muted hover:bg-muted" state={source.status === "ready" ? "done" :
@@ -103,7 +103,7 @@ export function Sources(props: Props) {
                   <AttachmentActions>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <IconButton size="icon" label={"Actions for " + source.name} tooltip="Source actions" ref={control => {
+                        <IconButton size="icon" label={"Actions for " + source.name} tooltip="Document actions" ref={control => {
                           if (control) actionControls.current.set(source.id, control)
                           else actionControls.current.delete(source.id)
                         }}><MoreHorizontal aria-hidden="true" /></IconButton>
@@ -118,12 +118,12 @@ export function Sources(props: Props) {
                       }}>
                         <DropdownMenuGroup>
                           <DropdownMenuItem disabled={source.status !== "ready"} onSelect={() => { menuAction.current = () => props.search(source) }}>
-                            <Search /> Search source
+                            <Search /> Ask about this document
                           </DropdownMenuItem>
                           <DropdownMenuItem disabled={source.status !== "ready" || ready < 2} onSelect={() => {
                             menuAction.current = () => props.compare(source, actionControls.current.get(source.id) ?? null)
                           }}>
-                            <GitCompareArrows /> Compare sources
+                            <GitCompareArrows /> Compare documents
                           </DropdownMenuItem>
                           {source.retryable && (
                             <DropdownMenuItem onSelect={() => props.retry(source)}>
@@ -134,7 +134,7 @@ export function Sources(props: Props) {
                           <DropdownMenuItem variant="destructive" onSelect={() => {
                             menuAction.current = () => props.remove(source, actionControls.current.get(source.id) ?? null)
                           }}>
-                            <Trash2 /> Remove source
+                            <Trash2 /> Remove document
                           </DropdownMenuItem>
                         </DropdownMenuGroup>
                       </DropdownMenuContent>

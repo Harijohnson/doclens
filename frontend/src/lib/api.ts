@@ -26,7 +26,7 @@ export type Evidence = {
 }
 type AnswerSide = "A" | "B" | null
 export type Answer = {
-  format?: "source_excerpts"
+  format?: "source_excerpts" | "direct_answer"
   outcome: "answered" | "insufficient_evidence"
   claims: { text: string; citations: number[]; source: AnswerSide }[]
   gaps: { text: string; source: AnswerSide }[]
@@ -43,12 +43,16 @@ export type Turn = {
   evidence: Evidence[]
 }
 export type Excerpt = { text: string; locator: string }
+export type OriginalPassage =
+  | { kind: "pdf"; page: number }
+  | { kind: "txt"; before: string; after: string; truncated_before: boolean; truncated_after: boolean }
 export type Passage = Excerpt & {
   id: string
   document_id: string
   name: string
   before: Excerpt | null
   after: Excerpt | null
+  original: OriginalPassage | null
 }
 export type Workspace = {
   notebook: { id: string; title: string; created_at: string }
@@ -57,7 +61,14 @@ export type Workspace = {
   documents: Source[]
 }
 export const defaultChatId = "conversation"
-export type Runtime = { state: "ready" | "unavailable" | "models_missing"; missing: string[] }
+export type Provider = "ollama" | "openrouter"
+export type ModelSettings = {
+  provider: Provider
+  ollama_model: string
+  openrouter_model: string
+  has_api_key: boolean
+}
+export type Runtime = { provider: Provider; answer_model: string; state: "ready" | "unavailable" | "models_missing"; missing: string[] }
 
 export const turnActive = (turn: Turn) => ["queued", "retrieving", "evidence_ready"].includes(turn.status)
 export const sourceActive = (source: Source) => ["queued", "indexing"].includes(source.status)
@@ -92,13 +103,20 @@ function post<T>(path: string, payload?: object) {
 }
 
 export const api = {
+  settings: () => request<ModelSettings>("/settings"),
+  models: (provider: Provider) => request<{ models: string[] }>("/settings/models?provider=" + provider),
+  saveSettings: (provider: Provider, model: string, key: string) => request<ModelSettings>("/settings", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ provider, model, ...(provider === "openrouter" && key && { api_key: key }) }),
+  }),
   workspace: (chatId: string) => request<Workspace & { turns: Turn[] }>("/workspace?conversation_id=" + encodeURIComponent(chatId)),
   createChat: (id: string) => request<{ id: string }>("/conversations/" + id, { method: "PUT" }),
   runtime: () => request<Runtime>("/runtime"),
   upload: (file: File) => {
     const body = new FormData()
     body.append("file", file)
-    return request<{ document: Source; duplicate: boolean }>("/documents", { method: "POST", body })
+    return request<{ document: Source; duplicate: boolean; restored: boolean }>("/documents", { method: "POST", body })
   },
   samples: () => post<{ documents: Source[] }>("/samples"),
   remove: (id: string) => request<{ affected_turn_ids: string[] }>("/documents/" + id, { method: "DELETE" }),
@@ -106,6 +124,7 @@ export const api = {
   ask: (conversation_id: string, question: string, scope: Scope, request_id: string) => post<Turn>("/turns", { conversation_id, question, scope, request_id }),
   retryTurn: (id: string) => post<Turn>(`/turns/${id}/retry`),
   passage: (id: string) => request<Passage>("/passages/" + id),
+  pdfPage: (id: string, page: number) => `/api/documents/${encodeURIComponent(id)}/original#page=${page}`,
 }
 
 export function errorMessage(error: unknown) {

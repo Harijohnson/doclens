@@ -94,10 +94,10 @@ class Worker:
         if job["kind"] == "index":
             with self.store.connect() as db:
                 row = db.execute("SELECT status, error FROM documents WHERE id = ?", (job["document_id"],)).fetchone()
-            if not row or row["status"] == "ready" or (
+            if not row or (
                 row["status"] == "failed" and row["error"] not in RETRYABLE_INDEX
             ):
-                self.store.staged_file(job["document_id"]).unlink(missing_ok=True)
+                self.store.discard_upload(job["document_id"])
         log.info("job=%s kind=%s target=%s ms=%s error=%s", job["id"], job["kind"],
                  job["document_id"] or job["turn_id"], round((perf_counter() - started) * 1000), code)
 

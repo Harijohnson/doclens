@@ -16,7 +16,7 @@ from app.storage.db import Store
 
 
 def selection(*ids, missing=False):
-    return {"excerpt_ids": list(ids), "missing": missing}
+    return {"answer": "Seven days later." if ids else "", "excerpt_ids": list(ids), "missing": missing}
 
 
 class Model:
@@ -140,13 +140,19 @@ def test_new_chat_shares_sources_but_keeps_history_and_context_separate(tmp_path
 def test_pdf_provenance_and_rejections(workspace):
     client, model = workspace
     paper = ROOT / "eval" / "sources" / "Spacing and delayed recall.pdf"
-    source = wait(client, upload(client, paper.read_bytes(), paper.name), "ready")
+    pdf_bytes = paper.read_bytes()
+    source = wait(client, upload(client, pdf_bytes, paper.name), "ready")
     assert source["page_count"] == 2
     all_locations = wait(client, ask(client), "answered")["evidence"]
     result = next(item for item in all_locations if item["locator"] == "Page 2")
     selected = client.get("/api/passages/" + result["passage_id"]).json()
     assert "mean of 18 of 30" in " ".join(selected["text"].split())
     assert selected["before"]["locator"] == "Page 1"
+    assert selected["original"] == {"kind": "pdf", "page": 2}
+    original = client.get(f"/api/documents/{source['id']}/original")
+    assert original.headers["content-type"] == "application/pdf"
+    assert original.headers["content-disposition"].startswith("inline;")
+    assert original.content == pdf_bytes
     path = upload(client, b"%PDF-1.7\ninvalid", "broken.pdf")
     assert wait(client, path, "failed")["error"]["code"] == "invalid_pdf"
     blank = PdfWriter()
@@ -158,6 +164,51 @@ def test_pdf_provenance_and_rejections(workspace):
     assert client.post("/api/documents", files={"file": ("wrong.exe", b"hello")}).status_code == 415
     assert wait(client, upload(client, b"\xff\xfe\x00\x00"), "failed")["error"]["code"] == "invalid_text"
     assert model.embeds
+
+
+def test_original_text_context_and_restoring_legacy_upload(tmp_path):
+    model = Model()
+    content = (b"Recall was tested after seven days.\r\n"
+               + b"The researcher recorded the recall results. " * 16
+               + b"\r\n\r\nThis section describes a separate test.")
+    with TestClient(create_app(tmp_path, model)) as client:
+        source = wait(client, upload(client, content, "notes.txt"), "ready")
+        source_id = source["id"]
+        original_url = f"/api/documents/{source_id}/original"
+        turn_url = ask(client)
+        turn = wait(client, turn_url, "answered")
+        passage_url = "/api/passages/" + turn["evidence"][0]["passage_id"]
+        passage = client.get(passage_url).json()
+        assert passage["locator"] == "Paragraph 1"
+        context = passage["original"]
+        assert context["kind"] == "txt"
+        assert context["after"].strip()
+        assert context["before"] + passage["text"] + context["after"] == content.decode().split("\r\n\r\n")[0].replace("\r\n", "\n").strip()
+        assert not context["truncated_before"] and not context["truncated_after"]
+        original = client.get(original_url)
+        assert original.headers["content-type"].startswith("text/plain")
+        assert original.headers["cache-control"] == "no-store"
+        assert original.content == content
+
+    stored_file = Store(tmp_path).staged_file(source_id)
+    stored_file.unlink()
+    with TestClient(create_app(tmp_path, model)) as client:
+        assert client.get(original_url).status_code == 404
+        saved = client.get(passage_url).json()
+        assert saved["original"] is None and saved["text"] == passage["text"]
+        restored = client.post("/api/documents", files={"file": ("notes-copy.txt", content)})
+        assert restored.status_code == 200
+        assert restored.json()["restored"] and restored.json()["duplicate"]
+        assert restored.json()["document"]["id"] == source_id
+        assert client.get(passage_url).json() == passage
+        assert client.get(turn_url).json() == turn
+
+    with TestClient(create_app(tmp_path, model)) as client:
+        assert client.get(original_url).content == content
+        removed = client.delete(f"/api/documents/{source_id}")
+        assert removed.status_code == 200
+        assert client.get(original_url).status_code == 404
+        assert not stored_file.exists()
 
 
 def test_evidence_first_scope_and_follow_up(workspace):
@@ -186,12 +237,12 @@ def test_evidence_first_scope_and_follow_up(workspace):
     finally:
         release.set()
     answered = wait(client, path, "answered")
-    assert answered["answer"]["format"] == "source_excerpts"
+    assert answered["answer"]["format"] == "direct_answer"
     assert answered["answer"]["claims"] == [
-        {"source": None, "text": "Recall was tested after seven days.", "citations": [1]}
+        {"source": None, "text": "Seven days later.", "citations": [1]}
     ]
     embeds = len(model.embeds)
-    model.answer = lambda _: selection(1, missing=True)
+    model.answer = lambda _: selection(missing=True)
     passage = answered["evidence"][0]["passage_id"]
     follow_up = ask(client, "follow-up", {"mode": "passage", "passage_id": passage}, "Did they test again after a month?")
     result = wait(client, follow_up, "insufficient_evidence")
@@ -336,3 +387,48 @@ def test_restart_marks_active_jobs_interrupted(tmp_path):
         assert interrupted["answer"] is None
         assert client.post(path + "/retry").status_code == 202
         assert wait(client, path, "answered")["scope"] == final["scope"]
+
+def test_answer_provider_switch_and_persistence(tmp_path, monkeypatch):
+    import httpx
+
+    app = create_app(tmp_path)
+    with TestClient(app) as client:
+        runtime = app.state.model
+        monkeypatch.setattr(runtime, "_tags", lambda: {})
+        initial = client.get("/api/settings").json()
+        assert initial["provider"] == "ollama"
+        assert client.get("/api/runtime").json()["answer_model"] == initial["ollama_model"]
+        cloud = {"provider": "openrouter", "model": "example/chat"}
+        assert client.put("/api/settings", json=cloud).status_code == 422
+        def respond(request):
+            if request.url.path.endswith("/key"):
+                if request.headers["authorization"] != "Bearer sk-or-example-secret":
+                    return httpx.Response(401)
+                return httpx.Response(200, json={"data": {"is_management_key": False}})
+            if request.url.path.endswith("/models"):
+                return httpx.Response(200, json={"data": [{"id": "example/chat"}]})
+            assert request.url.path == "/api/v1/chat/completions"
+            assert request.headers["authorization"] == "Bearer sk-or-example-secret"
+            assert json.loads(request.content)["model"] == cloud["model"]
+            return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]})
+
+        runtime.cloud.close()
+        runtime.cloud = httpx.Client(base_url="https://openrouter.ai/api/v1/", transport=httpx.MockTransport(respond))
+        saved = client.put("/api/settings", json={**cloud, "api_key": "sk-or-example-secret"})
+        assert saved.json()["has_api_key"] and "sk-or-example-secret" not in saved.text
+        status = client.get("/api/runtime").json()
+        assert (status["provider"], status["answer_model"]) == ("openrouter", cloud["model"])
+
+        assert client.get("/api/settings/models?provider=openrouter").json()["models"] == [cloud["model"]]
+        assert runtime.generate("instructions", {}, {})[0] == "{}"
+        rejected = client.put("/api/settings", json={**cloud, "api_key": "sk-or-invalid"})
+        assert rejected.json()["error"]["code"] == "cloud_key"
+        assert runtime.generate("instructions", {}, {})[0] == "{}"
+        local = {"provider": "ollama", "model": "other:latest"}
+        assert client.put("/api/settings", json=local).json()["openrouter_model"] == cloud["model"]
+        assert client.put("/api/settings", json=cloud).json()["ollama_model"] == local["model"]
+    with TestClient(create_app(tmp_path)) as client:
+        assert client.get("/api/settings").json() == {
+            "provider": "openrouter", "ollama_model": local["model"], "openrouter_model": cloud["model"],
+            "has_api_key": True,
+        }

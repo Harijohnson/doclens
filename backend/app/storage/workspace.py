@@ -98,7 +98,11 @@ def admit(store, stream, filename, limit):
                 SELECT * FROM documents WHERE notebook_id = ? AND content_hash = ?
             """, (NOTEBOOK, digest.hexdigest())).fetchone()
             if existing:
-                return document_view(existing), True
+                original = store.staged_file(existing["id"])
+                restored = existing["status"] == "ready" and not original.is_file()
+                if restored:
+                    path.replace(original)
+                return document_view(existing), True, restored
             if db.execute("SELECT count(*) FROM documents").fetchone()[0] >= MAX_DOCUMENTS:
                 raise Problem("library_full", 422)
             queue_slot(db, limit)
@@ -109,7 +113,7 @@ def admit(store, stream, filename, limit):
             db.execute("INSERT INTO jobs (kind, document_id, status) VALUES ('index', ?, 'queued')", (document_id,))
             result = document_view(get_row(db, "documents", document_id, "missing_source"))
         admitted = True
-        return result, False
+        return result, False, False
     finally:
         if not admitted:
             path.unlink(missing_ok=True)
@@ -211,7 +215,7 @@ def remove(store, document_id):
             db.execute("DELETE FROM evidence WHERE turn_id = ?", (turn_id,))
         db.execute("DELETE FROM documents WHERE id = ?", (document_id,))
     try:
-        store.staged_file(document_id).unlink(missing_ok=True)
+        store.discard_upload(document_id)
     except PermissionError:
         # A running Windows parser can still have the removed document open.
         # Its job's finalizer unlinks after the handle has closed.

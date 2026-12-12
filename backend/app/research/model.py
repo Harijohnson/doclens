@@ -51,9 +51,12 @@ class Ollama:
         return {item["name"]: item["digest"] for item in self._read("/api/tags", timeout=2)["models"]}
 
     def status(self):
+        return self._status([self.embedding_model, self.answer_model])
+
+    def _status(self, required):
         try:
             tags = self._tags()
-            missing = [model for model in (self.embedding_model, self.answer_model) if model not in tags]
+            missing = [model for model in required if model not in tags]
             return {"state": "models_missing" if missing else "ready", "missing": missing}
         except Problem:
             return {"state": "unavailable", "missing": []}
@@ -85,21 +88,24 @@ class Ollama:
             raise Problem("invalid_embedding") from None
 
     def generate(self, system, payload, schema):
+        return self._generate_local(self.answer_model, system, payload, schema)
+
+    def _generate_local(self, model, system, payload, schema):
         started = perf_counter()
         response = self._read("/api/chat", {
-            "model": self.answer_model,
+            "model": model,
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
             ],
             "format": schema,
             "stream": False,
-            **({"think": False} if self.answer_model.startswith("qwen3:") else {}),
+            **({"think": False} if model.startswith("qwen3:") else {}),
             "keep_alive": "2m",
             "options": {"temperature": 0, "num_ctx": 4096, "num_predict": 400, "num_gpu": 0},
         })
         try:
-            if response["model"] != self.answer_model or not response["done"]:
+            if response["model"] != model or not response["done"]:
                 raise ValueError
             return response["message"]["content"], {
                 "generation_ms": round((perf_counter() - started) * 1000),

@@ -138,7 +138,7 @@ User-authored text remains as entered, including any quotes pasted into question
 4. **Preserve provenance.** Keep the extracted text that the reader will show. Use a separate normalized form for search. Collapse obvious whitespace noise and keep numbers, units, negation, headings, and source boundaries intact.
 5. **Chunk.** Split within a PDF page or text paragraph, using chunks up to 540 characters with a short overlap. Prefer sentence or whitespace boundaries and keep the original locator on each chunk. [MiniLM model details](https://ollama.com/library/all-minilm:22m)
 6. **Embed.** Begin with batches of eight passages and disable silent truncation. Split inputs the embedding endpoint rejects for length. Verify batch length, vector dimensions, expected model identity, and finite values before committing. [Ollama embedding API](https://docs.ollama.com/api/embed)
-7. **Publish and clean up.** Commit passages, vectors, and the ready status together. Remove temporary uploads after successful processing and clean up failed or abandoned staging files owned by the app. Retain extracted passages and locations for citations.
+7. **Publish and clean up.** Commit passages, vectors, and the ready status together. Keep the successful upload so the reader can open the original PDF page or show original TXT context. Clean up abandoned uploads and uploads that failed with a permanent error.
 
 Choose a representative page and manually check that its stored locator and extracted text agree with the paper. Check chunk boundaries around an important qualification. When a result says “improved recall,” keep the measurement interval and population available so retrieval can distinguish it from a general conclusion.
 
@@ -207,8 +207,8 @@ Use `413` for an oversized upload, `415` for an unsupported format, `422` for in
 
 1. React adds the submitted question and polls the turn about once a second while it is active.
 2. The worker commits the ranked evidence and sets `evidence_ready` before making the generation request.
-3. The next poll displays clickable **Evidence found** previews. The evidence reader can open without waiting for the answer.
-4. The worker writes the validated answer with references to its evidence. The UI folds early previews under **Retrieved evidence** and displays inline citations.
+3. The next poll displays **Review passages** links. The evidence reader can open without waiting for the answer.
+4. The worker writes the validated answer with references to its evidence. The finished answer displays inline link icons that open the corresponding passages and highlight the quoted text.
 5. A refresh reads saved turn state. Workspace polling runs about every 850 ms while work in view is active and every four seconds when idle, with backoff on connection failure. When evidence and answer reach the browser in the same response, display both immediately.
 
 Use polling first for a short, reconnectable status contract. A future server-sent event stream can publish the same turn transitions.
@@ -218,12 +218,12 @@ Use polling first for a short, reconnectable status contract. A future server-se
 ### Workspace
 
 - **Header.** The `MessageCircleMore` logo and DocLens name. On phones, the brand opens the sidebar.
-- **Sidebar.** Chats and Sources share the left sidebar, with independent list scrollbars. Chats contains **New chat** and the history. Sources contains upload, file status, bulk selection, a selection count, and per-file actions. The runtime indicator sits at the bottom.
+- **Sidebar.** Chat history and Documents share the left sidebar, with independent list scrollbars. Chat history contains **New chat** and saved chats. Documents contains upload, file status, bulk selection, a selection count, and per-file actions. The runtime indicator sits at the bottom.
 - **Chat.** Use the available center width. The bottom composer holds document upload, search scope, and send. The submitted scope appears with each question.
 - **Evidence reader.** Open a side panel on wide desktop screens and a drawer on narrower screens. Show the filename, location, excerpt, surrounding text, and **Ask about this passage**. Preserve the composer draft and current chat position.
 - **Visual system.** Use black, white, and gray, locally bundled interface fonts, and serif text for source excerpts.
 
-Opening a citation changes the reader. **Ask about this passage** moves focus to the existing composer and adds a removable scope indicator while preserving the draft. Keep the scope visible until cleared or its source is removed. For comparison, choose **Compare sources**, pick a second ready document, and enter the topic in the composer. Return the result within the same chat.
+Opening a link in the answer shows the corresponding passage. **Ask about this passage** moves focus to the existing composer and adds a removable scope indicator while preserving the draft. Keep the scope visible until cleared or its document is removed. For comparison, choose **Compare documents**, pick a second ready document, and enter the topic in the composer. Return the result within the same chat.
 
 ### UI states
 
@@ -234,8 +234,8 @@ Opening a citation changes the reader. **Ask about this passage** moves focus to
 | Duplicate or unsupported file | Give the existing source or the specific supported next action beside the file. |
 | No ready source selected | Preserve the draft and explain how to enable sending. |
 | Turn queued or searching | Show the question and captured scope. Reflect the actual stage. |
-| Evidence ready | Show compact passage previews and **Preparing answer…**. Leave the user's scroll and reader position unchanged. |
-| Answered | Render concise claims with inline citation buttons and accessible citation labels. |
+| Evidence ready | Show links to matching passages and **Preparing your answer…**. Leave the user's scroll and reader position unchanged. |
+| Answered | Render concise excerpts with inline link icons and accessible citation labels. |
 | Insufficient evidence | Describe the gap. Offer a wider scope where useful. |
 | Generation failed | Keep evidence accessible and offer **Retry answer** for the same scope. |
 | Reconnecting or interrupted | Preserve the question and prior evidence. Resume status checks or offer retry. |
