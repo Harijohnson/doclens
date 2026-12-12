@@ -1,8 +1,7 @@
-import { useState } from "react"
-import { FileText, GitCompareArrows, Library, LockKeyhole, MoreHorizontal, Plus, RotateCcw, Search, Trash2, UploadCloud } from "lucide-react"
+import { useId, useRef, useState } from "react"
+import { FileText, FlaskConical, GitCompareArrows, LoaderCircle, MoreHorizontal, Plus, RotateCcw, Search, Trash2, X } from "lucide-react"
+import { IconButton } from "@/components/icon-button"
 import { Attachment, AttachmentActions, AttachmentContent, AttachmentDescription, AttachmentMedia, AttachmentTitle } from "@/components/ui/attachment"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import type { Source } from "@/lib/api"
@@ -11,7 +10,7 @@ import { cn } from "@/lib/utils"
 export type UploadItem = { id: string; filename: string; problem?: string; uploading: boolean }
 
 const stages = {
-  queued: "Queued", indexing: "Indexing…", ready: "Ready", failed: "Indexing failed", interrupted: "Interrupted",
+  queued: "Queued", indexing: "Indexing…", failed: "Indexing failed", interrupted: "Interrupted",
 }
 
 type Props = {
@@ -20,78 +19,111 @@ type Props = {
   selected: string[]
   disabled: boolean
   openPicker: () => void
+  samples?: () => void
+  sampling: boolean
   upload: (files: File[]) => void
   dismiss: (id: string) => void
   toggle: (id: string, checked: boolean) => void
+  toggleAll: (checked: boolean) => void
   search: (source: Source) => void
-  compare: (source: Source) => void
-  remove: (source: Source) => void
+  compare: (source: Source, control: HTMLButtonElement | null) => void
+  remove: (source: Source, control: HTMLButtonElement | null) => void
   retry: (source: Source) => void
 }
 
 export function Sources(props: Props) {
   const [dragging, setDragging] = useState(false)
+  const idPrefix = useId()
+  const actionControls = useRef(new Map<string, HTMLButtonElement>())
+  const menuAction = useRef<(() => void) | null>(null)
   const ready = props.sources.filter(source => source.status === "ready").length
+  const selection = props.selected.length === 0 ? false : props.selected.length === ready ? true : "indeterminate"
 
   return (
-    <div className="source-rail">
+    <div className="source-rail" data-dragging={dragging}
+      onDragOver={event => {
+        if (!event.dataTransfer.types.includes("Files")) return
+        event.preventDefault()
+        if (!props.disabled) setDragging(true)
+      }}
+      onDragLeave={event => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false)
+      }}
+      onDrop={event => {
+        if (!event.dataTransfer.files.length) return
+        event.preventDefault()
+        setDragging(false)
+        if (!props.disabled) props.upload(Array.from(event.dataTransfer.files))
+      }}>
       <div className="rail-heading">
-        <div className="flex items-center gap-2.5"><Library aria-hidden="true" /><h2>Sources</h2></div>
-        <Badge variant="secondary" aria-label={ready + " ready sources"}>{ready} ready</Badge>
+        <h2>Sources</h2>
+        <div className="rail-actions">
+          {props.samples && (
+            <IconButton label={props.sampling ? "Loading sample sources" : "Try sample sources"} disabled={props.disabled || props.sampling} onClick={props.samples}>
+              {props.sampling ? <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" /> : <FlaskConical aria-hidden="true" />}
+            </IconButton>
+          )}
+          <IconButton label="Add sources" tooltip="Add PDF or TXT sources" className="source-add" onClick={props.openPicker} disabled={props.disabled}><Plus aria-hidden="true" /></IconButton>
+        </div>
       </div>
-      <div className="rail-scroll">
-        <Button
-          variant="outline"
-          className={cn("drop-zone border-dashed", dragging && "drop-zone-active")}
-          disabled={props.disabled}
-          onClick={props.openPicker}
-          onDragOver={event => { event.preventDefault(); setDragging(true) }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={event => {
-            event.preventDefault()
-            setDragging(false)
-            if (!props.disabled) props.upload(Array.from(event.dataTransfer.files))
-          }}
-        >
-          <span className="drop-icon" aria-hidden="true">
-            {props.sources.length ? <Plus /> : <UploadCloud />}
-          </span>
-          <span>{props.sources.length ? "Add sources" : "Upload sources"}</span>
-          <span className="drop-formats">PDF or TXT · Up to 15 MB</span>
-        </Button>
+      {ready > 0 && (
+        <div className="source-bulk">
+          <Checkbox id={idPrefix + "-all"} aria-label="Select all ready sources" aria-describedby={idPrefix + "-selection"}
+            className="data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground"
+            checked={selection} onCheckedChange={checked => props.toggleAll(checked === true)} />
+          <label htmlFor={idPrefix + "-all"} id={idPrefix + "-selection"} aria-live="polite">{props.selected.length} of {ready} selected</label>
+        </div>
+      )}
+      <div className="rail-scroll" tabIndex={0} role="region" aria-label="Sources list">
+        {!props.sources.length && !props.uploads.length && (
+          <p className="library-empty">Drop PDFs or text files here.</p>
+        )}
         {props.sources.length > 0 && (
           <ul className="sources-list" aria-label="Notebook sources">
             {props.sources.map(source => (
               <li key={source.id}>
-                <Attachment size="xs" className="w-full" state={source.status === "ready" ? "done" :
+                <Attachment size="xs" className="source-row w-full gap-1 rounded-lg border-transparent bg-transparent focus-within:bg-muted hover:bg-muted" state={source.status === "ready" ? "done" :
                   source.status === "failed" || source.status === "interrupted" ? "error" : "processing"}>
-                  <AttachmentMedia><FileText aria-hidden="true" /></AttachmentMedia>
-                  <AttachmentContent>
-                    <AttachmentTitle title={source.name}>{source.name}</AttachmentTitle>
-                    <AttachmentDescription>
-                      {source.kind.toUpperCase()} · {stages[source.status]}
-                    </AttachmentDescription>
-                  </AttachmentContent>
-                  <AttachmentActions className="gap-1">
+                  <div className="source-choice">
                     <Checkbox
+                      id={idPrefix + source.id}
                       aria-label={"Select " + source.name}
                       checked={props.selected.includes(source.id)}
                       disabled={source.status !== "ready"}
                       onCheckedChange={checked => props.toggle(source.id, checked === true)}
                     />
+                    <label htmlFor={idPrefix + source.id} className={cn("source-label", source.status === "ready" && "cursor-pointer")}>
+                      <FileText aria-hidden="true" />
+                      <span className="min-w-0 flex-1">
+                        <AttachmentTitle className="line-clamp-2 wrap-anywhere whitespace-normal" title={source.name}>{source.name}</AttachmentTitle>
+                        {source.status !== "ready" && <AttachmentDescription>{stages[source.status]}</AttachmentDescription>}
+                      </span>
+                    </label>
+                  </div>
+                  <AttachmentActions>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon-xs" aria-label={"Actions for " + source.name}>
-                          <MoreHorizontal />
-                        </Button>
+                        <IconButton size="icon" label={"Actions for " + source.name} tooltip="Source actions" ref={control => {
+                          if (control) actionControls.current.set(source.id, control)
+                          else actionControls.current.delete(source.id)
+                        }}><MoreHorizontal aria-hidden="true" /></IconButton>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
+                      <DropdownMenuContent align="end" className="min-w-44" onCloseAutoFocus={event => {
+                        const action = menuAction.current
+                        menuAction.current = null
+                        if (action) {
+                          event.preventDefault()
+                          action()
+                        }
+                      }}>
                         <DropdownMenuGroup>
-                          <DropdownMenuItem disabled={source.status !== "ready"} onSelect={() => props.search(source)}>
-                            <Search /> Search this source
+                          <DropdownMenuItem disabled={source.status !== "ready"} onSelect={() => { menuAction.current = () => props.search(source) }}>
+                            <Search /> Search source
                           </DropdownMenuItem>
-                          <DropdownMenuItem disabled={source.status !== "ready" || ready < 2} onSelect={() => props.compare(source)}>
-                            <GitCompareArrows /> Compare with another source
+                          <DropdownMenuItem disabled={source.status !== "ready" || ready < 2} onSelect={() => {
+                            menuAction.current = () => props.compare(source, actionControls.current.get(source.id) ?? null)
+                          }}>
+                            <GitCompareArrows /> Compare sources
                           </DropdownMenuItem>
                           {source.retryable && (
                             <DropdownMenuItem onSelect={() => props.retry(source)}>
@@ -99,7 +131,9 @@ export function Sources(props: Props) {
                             </DropdownMenuItem>
                           )}
                           <DropdownMenuSeparator />
-                          <DropdownMenuItem variant="destructive" onSelect={() => props.remove(source)}>
+                          <DropdownMenuItem variant="destructive" onSelect={() => {
+                            menuAction.current = () => props.remove(source, actionControls.current.get(source.id) ?? null)
+                          }}>
                             <Trash2 /> Remove source
                           </DropdownMenuItem>
                         </DropdownMenuGroup>
@@ -117,21 +151,17 @@ export function Sources(props: Props) {
           </ul>
         )}
         {props.uploads.map(item => (
-          <Attachment key={item.id} className="mt-2 w-full" size="xs" state={item.uploading ? "uploading" : "done"}>
-            <AttachmentMedia><FileText aria-hidden="true" /></AttachmentMedia>
+          <Attachment key={item.id} className="source-row w-full gap-1 rounded-lg border-transparent bg-transparent" size="xs" state={item.uploading ? "uploading" : "done"}>
+            <AttachmentMedia className="bg-transparent text-muted-foreground">{item.uploading ? <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" /> : <FileText aria-hidden="true" />}</AttachmentMedia>
             <AttachmentContent>
               <AttachmentTitle title={item.filename}>{item.filename}</AttachmentTitle>
               <span className="source-note block" role="status">{item.uploading ? "Uploading…" : item.problem}</span>
             </AttachmentContent>
             {!item.uploading && (
-              <Button variant="ghost" size="icon-xs" aria-label={"Dismiss upload notice for " + item.filename} onClick={() => props.dismiss(item.id)}>×</Button>
+              <IconButton size="icon" label={"Dismiss upload notice for " + item.filename} tooltip="Dismiss upload notice" onClick={() => props.dismiss(item.id)}><X aria-hidden="true" /></IconButton>
             )}
           </Attachment>
         ))}
-      </div>
-      <div className="rail-footer">
-        <span className="lock-mark"><LockKeyhole aria-hidden="true" /></span>
-        <div><strong>Local workspace</strong><p>Files stay on this device.</p></div>
       </div>
     </div>
   )

@@ -100,6 +100,43 @@ def test_upload_duplicate_failure_and_restart(tmp_path):
         assert client.get(url).json()["status"] == "ready"
 
 
+def test_new_chat_shares_sources_but_keeps_history_and_context_separate(tmp_path):
+    model = Model()
+    with TestClient(create_app(tmp_path, model)) as client:
+        source = wait(client, upload(client), "ready")
+        original = wait(client, ask(client), "answered")
+        for _ in range(2):
+            assert client.put("/api/conversations/second-chat").json() == {"id": "second-chat"}
+        chat_url = "/api/workspace?conversation_id=second-chat"
+        snapshot = client.get(chat_url).json()
+        assert snapshot["documents"] == [source]
+        assert snapshot["turns"] == []
+        assert [chat["id"] for chat in snapshot["conversations"]] == ["second-chat", "conversation"]
+
+        request = {"request_id": "question-one", "question": original["question"], "conversation_id": "second-chat"}
+        assert client.post("/api/turns", json=request).status_code == 409
+        assert client.post("/api/turns", json={**request, "conversation_id": "unknown", "request_id": "invalid-chat"}).status_code == 404
+        assert client.post("/api/turns", json={**request, "conversation_id": "conversation"}).json()["id"] == original["id"]
+
+        request.update(request_id="second-first", question="What did the researchers test?")
+        response = client.post("/api/turns", json=request)
+        assert response.status_code == 202
+        second = wait(client, response.json()["status_url"], "answered")
+        assert model.requests[-1]["previous_questions"] == []
+        follow_up = client.post("/api/turns", json={**request, "request_id": "second-follow-up", "question": "When did they test it?"})
+        assert follow_up.status_code == 202
+        wait(client, follow_up.json()["status_url"], "answered")
+        assert model.requests[-1]["previous_questions"] == [second["question"]]
+        assert client.get("/api/turns").json()["turns"] == [original]
+
+    with TestClient(create_app(tmp_path, model)) as client:
+        snapshot = client.get(chat_url).json()
+        assert snapshot["conversation_id"] == "second-chat"
+        assert snapshot["turns"][0] == second
+        assert snapshot["conversations"][0]["title"] == second["question"]
+        assert client.get("/api/turns?conversation_id=second-chat").json()["turns"] == snapshot["turns"]
+
+
 def test_pdf_provenance_and_rejections(workspace):
     client, model = workspace
     paper = ROOT / "eval" / "sources" / "Spacing and delayed recall.pdf"

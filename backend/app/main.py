@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.api.schemas import Ask
+from app.api.schemas import Ask, Identifier
 from app.errors import Problem, error_detail
 from app.ingestion.extract import MAX_BYTES
 from app.research.model import Ollama
@@ -72,14 +72,33 @@ def create_app(data_dir=None, model=None):
         return {**turn, "status_url": f"/api/turns/{turn['id']}"}
 
     @app.get("/api/workspace")
-    def get_workspace():
+    def get_workspace(conversation_id: Identifier | None = None):
         with store.connect() as db:
             notebook = get_row(db, "notebook", NOTEBOOK, "missing_source")
             sources = db.execute("SELECT * FROM documents WHERE notebook_id = ? ORDER BY rowid", (NOTEBOOK,))
-            return {
+            conversations = db.execute("""
+                SELECT c.id, (
+                    SELECT substr(question, 1, 120) FROM turns
+                    WHERE conversation_id = c.id ORDER BY rowid LIMIT 1
+                ) AS title
+                FROM conversation c WHERE c.notebook_id = ? ORDER BY c.rowid DESC
+            """, (NOTEBOOK,)).fetchall()
+            result = {
                 "notebook": dict(notebook), "conversation_id": CONVERSATION,
                 "documents": [document_view(doc) for doc in sources],
+                "conversations": [dict(item) for item in conversations],
             }
+            if conversation_id is not None:
+                active_id = conversation_id if any(item["id"] == conversation_id for item in conversations) else CONVERSATION
+                result.update(conversation_id=active_id, turns=chat_turns(db, active_id))
+            return result
+
+    @app.put("/api/conversations/{conversation_id}")
+    def create_conversation(conversation_id: Identifier):
+        with store.connect(write=True) as db:
+            db.execute("INSERT INTO conversation (id, notebook_id) VALUES (?, ?) ON CONFLICT (id) DO NOTHING",
+                       (conversation_id, NOTEBOOK))
+        return {"id": conversation_id}
 
     @app.get("/api/runtime")
     def runtime():
@@ -121,11 +140,15 @@ def create_app(data_dir=None, model=None):
     def delete_source(document_id: str):
         return {"affected_turn_ids": remove(store, document_id)}
 
+    def chat_turns(db, conversation_id):
+        rows = db.execute("SELECT * FROM turns WHERE conversation_id = ? ORDER BY rowid", (conversation_id,))
+        return [turn_view(db, row) for row in rows]
+
     @app.get("/api/turns")
-    def history():
+    def history(conversation_id: Identifier = CONVERSATION):
         with store.connect() as db:
-            rows = db.execute("SELECT * FROM turns WHERE conversation_id = ? ORDER BY rowid", (CONVERSATION,))
-            return {"turns": [turn_view(db, row) for row in rows]}
+            get_row(db, "conversation", conversation_id, "missing_conversation")
+            return {"turns": chat_turns(db, conversation_id)}
 
     @app.post("/api/turns", status_code=202)
     def ask(request: Ask):

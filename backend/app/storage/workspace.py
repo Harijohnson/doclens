@@ -46,7 +46,8 @@ def turn_view(db, row):
         WHERE e.turn_id = ? ORDER BY e.ordinal
     """, (row["id"],)).fetchall()
     return {
-        "id": row["id"], "question": row["question"], "status": row["status"],
+        "id": row["id"], "conversation_id": row["conversation_id"],
+        "question": row["question"], "status": row["status"],
         "created_at": row["created_at"], "error": error_detail(row["error"]),
         "scope": {
             "mode": row["scope_mode"], "passage_id": row["passage_id"],
@@ -133,20 +134,24 @@ def snapshot_scope(db, scope):
 
 
 def submit(store, request, limit):
-    request_hash = hashlib.sha256(request.model_dump_json().encode()).hexdigest()
+    conversation_id = request.conversation_id or CONVERSATION
+    # Keep existing submission hashes valid for the original chat.
+    exclude = {"conversation_id"} if conversation_id == CONVERSATION else None
+    request_hash = hashlib.sha256(request.model_dump_json(exclude=exclude).encode()).hexdigest()
     with store.connect(write=True) as db:
         existing = db.execute("SELECT * FROM turns WHERE request_id = ?", (request.request_id,)).fetchone()
         if existing:
             if existing["request_hash"] != request_hash:
                 raise Problem("request_conflict", 409)
             return turn_view(db, existing)
+        get_row(db, "conversation", conversation_id, "missing_conversation")
         sources = snapshot_scope(db, request.scope)
         queue_slot(db, limit)
         turn_id = uuid4().hex
         db.execute("""
             INSERT INTO turns (id, conversation_id, question, scope_mode, passage_id, request_id, request_hash, status)
             VALUES (?, ?, ?, ?, ?, ?, ?, 'queued')
-        """, (turn_id, CONVERSATION, request.question, request.scope.mode, request.scope.passage_id,
+        """, (turn_id, conversation_id, request.question, request.scope.mode, request.scope.passage_id,
               request.request_id, request_hash))
         db.executemany("INSERT INTO turn_sources VALUES (?, ?, ?)",
                        [(turn_id, document, index) for index, document in enumerate(sources)])

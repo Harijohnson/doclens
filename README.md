@@ -1,12 +1,19 @@
 # DocLens
 
-DocLens is a local research notebook. Upload a text-based PDF or UTF-8 note and ask a question to find cited excerpts. Open a citation to read the original extracted text and its neighbors. You can ask about that exact passage or compare two sources in the same conversation.
+DocLens is a local research notebook for asking questions about PDFs and text notes. It shows the retrieved passages while an answer is still running. Each citation opens the extracted passage and its surrounding context, so you can check the result against the source.
 
-## Run on Windows
+- Upload documents with the paperclip in the composer, the **Add sources** button in the sidebar, or drag and drop into **Sources**.
+- Search all ready sources, a selection, one cited passage, or two sources in comparison mode.
+- Keep separate chats in one shared source library. Chat titles come from the first question, and follow-up context stays in its own chat.
+- Run the browser, application, database, and models on one computer.
 
-Install Python 3.12, [uv](https://docs.astral.sh/uv/getting-started/installation/), Node.js 24, and [Ollama for Windows](https://ollama.com/download/windows).
+[User guide](docs/wiki/Home.md) · [Architecture and API](docs/wiki/Architecture.md) · [Operations and troubleshooting](docs/wiki/Operations.md) · [Security](SECURITY.md) · [Evaluation](eval/RESULTS.md)
 
-Start Ollama in its own PowerShell window. If the desktop app is already running, quit it from the system tray first so these settings apply to the server.
+## Quick start on Windows
+
+Install Python 3.12, [uv](https://docs.astral.sh/uv/getting-started/installation/), Node.js 24, and [Ollama for Windows](https://ollama.com/download/windows). If Ollama Desktop is already running, quit it from the system tray before starting the server with these settings.
+
+In one PowerShell window, start Ollama on loopback.
 
 ~~~powershell
 $env:OLLAMA_HOST = "127.0.0.1:11434"
@@ -16,7 +23,7 @@ $env:OLLAMA_MAX_LOADED_MODELS = "1"
 ollama serve
 ~~~
 
-From a second PowerShell window at the project root, pull the models and build the app.
+In a second PowerShell window, run these commands from the repository root. The model downloads and dependency installs need network access.
 
 ~~~powershell
 ollama pull all-minilm:22m
@@ -27,19 +34,65 @@ npm.cmd --prefix frontend run build
 uv run --project backend --locked uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8765 --no-access-log
 ~~~
 
-Open [DocLens](http://127.0.0.1:8765/). The header reports when both local models are ready. **Try sample sources** loads two fictional learning studies and a note. Ask “How many word pairs did each group recall after seven days?” Open a citation and choose **Ask about this passage** to follow up. To compare, use a source’s actions menu or the composer’s scope menu.
+1. Open [DocLens](http://127.0.0.1:8765/) and wait for **Local models ready** in the sidebar.
+2. Select **Try sample sources** in **Sources** to load two fictional studies and a note.
+3. Ask “How many word pairs did each group recall after seven days?” Open a citation and choose **Ask about this passage** for a follow-up, or choose **Compare sources** from a document’s action menu.
 
-The app creates \`.doclens/workspace.sqlite3\` and a staging folder on first launch. Set \`DOCLENS_DATA_DIR\` to an unused local directory for a fresh notebook. \`DOCLENS_OLLAMA_PORT\` can point to a different port on the same machine. Run one DocLens backend process per directory. For frontend development, run the same backend plus \`npm.cmd --prefix frontend run dev\` and open the Vite URL it prints. Vite proxies API calls to loopback port 8765.
+On mobile, tap **DocLens** to open Chats and Sources. DocLens creates `.doclens/workspace.sqlite3` and a staging directory on first launch. See [configuration and recovery](docs/wiki/Operations.md) for a separate notebook, an alternate Ollama port, or frontend development.
 
-## How it works
+## Architecture
 
-1. The React and shadcn/ui workspace sends uploads and questions to FastAPI. SQLite records an upload or submitted source scope and its job in the same transaction.
-2. A single worker extracts PDFs page by page and TXT files paragraph by paragraph. It chunks within each locator, embeds normalized text with MiniLM, and commits the vectors and searchable passages together. The reader uses the separate extracted-text field.
-3. Retrieval filters to the saved scope, then ranks normalized float32 vectors by exact cosine similarity. Comparison ranks each source independently. Exact-passage mode uses the chosen passage directly. Up to five distinct passages are committed for preview before generation.
-4. Ollama selects excerpt IDs from the retrieved passages and indicates when the answer is incomplete. FastAPI copies the selected text and its citations from the indexed passages, checks the source of each comparison excerpt, and adds an evidence-gap message where needed.
-5. The browser polls while work is active. A model failure preserves the published evidence for retry. Source removal clears dependent generated text and evidence in the same transaction, including passages that the answer did not cite.
+The diagram shows the processes and storage used in the local release. The arrows describe the control and data flow within one computer.
 
-The worker uses short SQLite WAL transactions and keeps parsing and inference outside them. Ollama calls go only to the configured loopback port. The browser uses bundled fonts. App diagnostics record model identifiers, job IDs, stage timing, and failure codes.
+```mermaid
+flowchart TB
+    Browser["Browser · React and TypeScript<br/>Chats, Sources, composer, evidence reader"]
+
+    subgraph App["DocLens process"]
+        API["FastAPI · 127.0.0.1:8765<br/>Serve app, validate input, return workspace state"]
+        Worker["Single background worker<br/>Claim persisted jobs"]
+        Index["Index source<br/>Extract and chunk PDF pages or TXT paragraphs"]
+        Retrieve["Retrieve evidence<br/>Search saved scope or use one exact passage"]
+        Answer["Build cited answer<br/>Validate excerpt IDs and resolve citations"]
+        API -.->|"Wake worker"| Worker
+        Worker -->|"Index job"| Index
+        Worker -->|"Answer job"| Retrieve
+        Retrieve -->|"After evidence is saved"| Answer
+    end
+
+    subgraph Data["Local workspace"]
+        Staging[("Staged upload files")]
+        Database[("SQLite in WAL mode<br/>Sources, passages, vectors, chats, turns, evidence, jobs")]
+    end
+
+    subgraph Runtime["Local Ollama runtime"]
+        Embed["all-minilm:22m<br/>Document and query embeddings"]
+        Generate["qwen3:1.7b<br/>Select excerpt IDs and flag missing evidence"]
+    end
+
+    Browser <-->|"Uploads, questions, polls and citations"| API
+    API -->|"Stage upload"| Staging
+    API <-->|"Save request and job · read state"| Database
+    Worker <-->|"Claim queued jobs"| Database
+    Index -->|"Read staged file"| Staging
+    Index <-->|"Passage embeddings"| Embed
+    Index -->|"Publish passages and vectors"| Database
+    Retrieve <-->|"Read saved scope · publish previews"| Database
+    Retrieve <-->|"Query embedding"| Embed
+    Answer <-->|"Excerpts and selected IDs"| Generate
+    Answer -->|"Store answer, gap, or failure"| Database
+```
+
+### How it works
+
+1. **Upload and queue.** FastAPI checks file type and size, hashes the upload, and stages it under a generated ID. An identical file reuses the existing source. A new source and its indexing job are committed together in SQLite.
+2. **Index with locations.** The worker extracts text by PDF page or UTF-8 text paragraph. It retains extracted text for the reader and normalizes a separate copy for retrieval. Ollama embeds the passages with MiniLM. DocLens commits the passages and normalized float32 vectors before marking the source ready.
+3. **Save the question and scope.** FastAPI records the question, chat ID, and permitted ready sources with the answer job. The same request ID can safely recover an interrupted network submission when its payload matches. Later changes to source selection affect future questions.
+4. **Publish evidence first.** The worker searches only the recorded source IDs and uses exact cosine similarity. It keeps up to five distinct passages for ordinary search or up to two per source for a comparison. A passage-scoped question uses the selected passage directly. The worker stores evidence before calling the answer model, so previews can appear while the model runs.
+5. **Assemble and cite.** DocLens gives Qwen3 numbered excerpts and asks it to select IDs or flag a gap. The backend verifies the schema, the IDs, and comparison-side ownership. It copies the selected text and citation locations from the retrieved data. Opening a citation shows the extracted passage and its neighboring chunks.
+6. **Keep state across refreshes.** The browser polls SQLite-backed workspace snapshots through FastAPI. A generation failure leaves the retrieved evidence available for retry. Source removal clears affected answers and evidence, while the original questions stay in their chats. The original file remains on disk.
+
+The [architecture wiki](docs/wiki/Architecture.md) expands on the API, the answer sequence, job recovery, and what a hosted deployment would require.
 
 ## Verification
 
@@ -50,18 +103,14 @@ npm.cmd --prefix frontend run build
 uv run --project backend --locked python eval/run.py --output .doclens/evaluation.json
 ~~~
 
-Run the evaluation after creating the local data folder or choose an existing local output directory. The runner creates its own temporary notebook. It reports retrieval coverage, scope, abstention, and timings for the 14 cases in [the evaluation set](eval/cases.json). Use \`--case\` to repeat a case by ID. See [measured results](eval/RESULTS.md) for the Windows checks and remaining model errors.
+The evaluation needs a ready Ollama server and an existing output directory. It creates an isolated notebook, runs 14 labeled questions, and writes retrieved locations, scope checks, abstention results, and timings. Add `--case recall-counts` to run a smaller check. See [measured results and limitations](eval/RESULTS.md) and [fixture expectations](eval/cases.json).
 
-The browser checks covered upload, refresh during generation, keyboard navigation, citation focus return, passage scope at 390 px, comparison, and source removal. The browser completed the flow with non-loopback requests blocked. Screenshots from that run show [evidence during generation](docs/screenshots/evidence-first.png), [the citation reader](docs/screenshots/citation-reader.png), and [a passage-scoped draft on mobile](docs/screenshots/mobile-passage-scope.png).
+Earlier browser captures show [evidence during generation](docs/screenshots/evidence-first.png), [the citation reader](docs/screenshots/citation-reader.png), and [a passage-scoped draft on mobile](docs/screenshots/mobile-passage-scope.png).
 
 ## Limits
 
-- One local notebook and conversation, up to 40 sources, 15 MiB per file, 100 PDF pages, and 4,000 passages per source.
-- Scans require an OCR export. Complex PDF reading order, diagrams, equations, and tables can lose meaning in plain-text extraction.
-- Files are indexed with the embedder’s tag and digest. If that model changes, remove and re-upload the affected sources before searching them.
-- Deletion clears app-managed records and staging copies. It leaves the original file in place and does not provide forensic erasure of SQLite, filesystem, or backup history.
-- Search and excerpt selection depend on the local models. A quoted passage can be beside the point, and source text can itself be inaccurate or incomplete.
-
-## Production outline
-
-On AWS, serve the React build and API behind a managed HTTPS endpoint. Write originals to private S3 storage with explicit retention and use a durable SQS queue for idempotent ingestion workers. Move notebook metadata and vectors to RDS PostgreSQL with pgvector. Add authenticated tenant scoping to every query and privately serve both models on benchmarked compute. Set upload and inference quotas, measure indexing and evidence-ready latency, and test deletion across object storage, indexes, and backups. Use the fixture evaluation in rollout gates. This repository targets native local operation.
+- One notebook per workspace with multiple chats and up to 40 shared sources. Each file can be up to 15 MiB. Indexing accepts up to 100 PDF pages and 4,000 passages per source.
+- Use an OCR export for scanned PDFs. Reading order, tables, equations, and diagrams may lose meaning during text extraction.
+- Changing the embedding model tag or digest requires removing and re-uploading incompatible sources for ordinary retrieval.
+- Citations confirm where text came from. Relevance and completeness still need review against the original source.
+- The local app assumes a trusted machine and a loopback-only deployment. [Security and data handling](SECURITY.md) covers what it stores, what deletion removes, and how to report a vulnerability.

@@ -33,3 +33,4 @@ class Ask(BaseModel):
     question: Question
     request_id: Identifier
     scope: Scope = Field(default_factory=Scope)
+    conversation_id: Identifier | None = None

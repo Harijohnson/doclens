@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { api, sourceActive, turnActive, type Runtime, type Source, type Turn, type Workspace } from "./api"
+import { api, defaultChatId, sourceActive, turnActive, type Runtime, type Source, type Turn, type Workspace } from "./api"
+
+const activeChatKey = "doclens.workspace.chat"
 
 function upsert<T extends { id: string }>(items: T[], item: T) {
   return items.some(current => current.id === item.id)
@@ -9,11 +11,14 @@ function upsert<T extends { id: string }>(items: T[], item: T) {
 
 export function useWorkspace() {
   const [workspace, setWorkspace] = useState<Workspace>()
+  const [chatId, setChatId] = useState(() => sessionStorage.getItem(activeChatKey) || defaultChatId)
   const [turns, setTurns] = useState<Turn[]>([])
+  const [loadingChat, setLoadingChat] = useState(true)
   const [runtime, setRuntime] = useState<Runtime>()
   const [disconnected, setDisconnected] = useState(false)
   const version = useRef(0)
   const requestPoll = useRef<() => void>(() => {})
+  const activeChat = useRef(chatId)
 
   useEffect(() => {
     let stopped = false
@@ -25,10 +30,14 @@ export function useWorkspace() {
       const check = ++version.current
       let delay = 4000
       try {
-        const [next, history] = await Promise.all([api.workspace(), api.turns()])
+        const { turns: history, ...next } = await api.workspace(activeChat.current)
         if (stopped || check !== version.current) return
+        activeChat.current = next.conversation_id
+        setChatId(next.conversation_id)
+        sessionStorage.setItem(activeChatKey, next.conversation_id)
         setWorkspace(next)
         setTurns(history)
+        setLoadingChat(false)
         setDisconnected(false)
         retryDelay = 2000
         if (next.documents.some(sourceActive) || history.some(turnActive)) delay = 850
@@ -67,6 +76,16 @@ export function useWorkspace() {
 
   const refresh = useCallback(() => requestPoll.current(), [])
 
+  function selectChat(id: string) {
+    if (activeChat.current === id) return
+    activeChat.current = id
+    sessionStorage.setItem(activeChatKey, id)
+    setChatId(id)
+    setTurns([])
+    setLoadingChat(true)
+    refresh()
+  }
+
   function saveSources(sources: Source[]) {
     setWorkspace(current => current && ({
       ...current, documents: sources.reduce(upsert, current.documents),
@@ -75,7 +94,7 @@ export function useWorkspace() {
   }
 
   function saveTurn(turn: Turn) {
-    setTurns(current => upsert(current, turn))
+    if (turn.conversation_id === activeChat.current) setTurns(current => upsert(current, turn))
     refresh()
   }
 
@@ -91,5 +110,8 @@ export function useWorkspace() {
     refresh()
   }
 
-  return { workspace, turns, runtime, disconnected, refresh, saveSources, saveTurn, removeSource }
+  return {
+    workspace, chatId, turns, loadingChat, runtime, disconnected, refresh, selectChat,
+    isActiveChat: (id: string) => activeChat.current === id, saveSources, saveTurn, removeSource,
+  }
 }

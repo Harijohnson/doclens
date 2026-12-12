@@ -24,6 +24,7 @@ MESSAGES = {
     "interrupted": "The app restarted during this job. Retry to continue.",
     "missing_source": "This source or passage is no longer available.",
     "missing_turn": "This question could not be found.",
+    "missing_conversation": "This chat could not be found.",
     "invalid_scope": "Choose ready sources for this question.",
     "queue_full": "The workspace queue is full. Wait for a job to finish and try again.",
     "library_full": "The notebook holds up to 40 sources. Remove a source before uploading another.",

@@ -33,6 +33,7 @@ export type Answer = {
 }
 export type Turn = {
   id: string
+  conversation_id: string
   question: string
   scope: { mode: Scope["mode"]; sources: SourceRef[]; passage_id: string | null }
   status: "queued" | "retrieving" | "evidence_ready" | "answered" | "insufficient_evidence" | "failed" | "interrupted" | "removed"
@@ -52,8 +53,10 @@ export type Passage = Excerpt & {
 export type Workspace = {
   notebook: { id: string; title: string; created_at: string }
   conversation_id: string
+  conversations: { id: string; title: string | null }[]
   documents: Source[]
 }
+export const defaultChatId = "conversation"
 export type Runtime = { state: "ready" | "unavailable" | "models_missing"; missing: string[] }
 
 export const turnActive = (turn: Turn) => ["queued", "retrieving", "evidence_ready"].includes(turn.status)
@@ -89,8 +92,8 @@ function post<T>(path: string, payload?: object) {
 }
 
 export const api = {
-  workspace: () => request<Workspace>("/workspace"),
-  turns: async () => (await request<{ turns: Turn[] }>("/turns")).turns,
+  workspace: (chatId: string) => request<Workspace & { turns: Turn[] }>("/workspace?conversation_id=" + encodeURIComponent(chatId)),
+  createChat: (id: string) => request<{ id: string }>("/conversations/" + id, { method: "PUT" }),
   runtime: () => request<Runtime>("/runtime"),
   upload: (file: File) => {
     const body = new FormData()
@@ -100,7 +103,7 @@ export const api = {
   samples: () => post<{ documents: Source[] }>("/samples"),
   remove: (id: string) => request<{ affected_turn_ids: string[] }>("/documents/" + id, { method: "DELETE" }),
   retrySource: (id: string) => post<Source>(`/documents/${id}/retry`),
-  ask: (question: string, scope: Scope, request_id: string) => post<Turn>("/turns", { question, scope, request_id }),
+  ask: (conversation_id: string, question: string, scope: Scope, request_id: string) => post<Turn>("/turns", { conversation_id, question, scope, request_id }),
   retryTurn: (id: string) => post<Turn>(`/turns/${id}/retry`),
   passage: (id: string) => request<Passage>("/passages/" + id),
 }

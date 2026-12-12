@@ -1,8 +1,8 @@
 # DocLens project plan
 
-DocLens is a local research assistant for Option 1, **Chat With Your Docs**, in the [assignment brief](<Assignment - AI FDE.docx>). A researcher uploads papers and notes, asks questions, reads the retrieved passages while the model works, and opens citations to verify the answer. They can ask about a passage in the same conversation or compare what two papers say about one topic.
+DocLens is a local research assistant built for the **Chat With Your Docs** assignment. A researcher uploads papers and notes, asks questions, reads the retrieved passages while the model works, and opens citations to verify the answer. They can ask about a passage in the same conversation or compare what two papers say about one topic.
 
-This is the implementation plan. Model quality, runtime, and memory use are hypotheses until measured on the target laptop. Keep changes to the plan with the project so the eventual README reflects what was actually built and learned.
+This plan records the design goals, build milestones, and possible follow-ups. For the implemented system, start with [the README architecture](README.md#architecture), the [user and operations wiki](docs/wiki/Home.md), and the [security policy](SECURITY.md). Reproducible measurements and known model errors are in [the evaluation results](eval/RESULTS.md).
 
 ## 1. Product scope
 
@@ -11,7 +11,7 @@ This is the implementation plan. Model quality, runtime, and memory use are hypo
 | Reader | Someone researching a topic across 5–20 mostly prose English papers and notes |
 | Target machine | Windows laptop with a four-core Intel i5-1035G1, 8 GB RAM, and Intel UHD integrated graphics |
 | Time budget | A 12-hour core build with up to four hours for tuning, polish, and recording |
-| Workspace | One persistent notebook and one default persistent conversation |
+| Workspace | One persistent notebook, one shared library, and multiple chats with separate history |
 | AI | Embeddings and generation run through local Ollama after setup |
 | Grounding | Use the permitted passages for factual claims. State when they cannot answer the question. |
 | Answer presentation | Publish retrieved evidence as soon as it is available. Publish generated text after response and citation validation. |
@@ -19,7 +19,7 @@ This is the implementation plan. Model quality, runtime, and memory use are hypo
 | Follow-up | A passage can be attached explicitly to the next question from the existing composer. The scope stays visible until cleared. |
 | Comparison | The user picks two sources and a specific topic. The answer draws on a separate search in each source. |
 | Removal | Remove the source and generated answers that used it, including answers that saw its evidence without citing it. Preserve user questions. |
-| Design | Paper-like reading surfaces and serif excerpts with modern, compact controls and a quiet accent color |
+| Design | Grayscale reading surfaces, serif excerpts, and compact Lucide controls |
 
 ### Weekend release
 
@@ -49,26 +49,14 @@ Use the same small, fictional research corpus in the onboarding example, tests, 
 2. **Ask across sources.** Ask “Does spacing out practice improve recall?” The chat preserves the source selection used for that question.
 3. **Read while the model works.** A preview shows the retrieved text and its location. Open the passage and keep reading as the pending turn completes.
 4. **Verify the result.** Click the citation next to the claimed effect. The reader highlights the extracted text and shows neighboring context.
-5. **Ask about the passage.** Select **Ask about this passage**, then ask “Did they test again after a month?” If the passage reports seven days and gives no later measurement, say so. **Search this paper** or **Search selected sources** changes the scope visibly before rerunning.
+5. **Ask about the passage.** Select **Ask about this passage**, then ask “Did they test again after a month?” If the passage reports seven days and gives no later measurement, state the gap. Use **Search this source** or the composer’s scope menu to broaden the next question.
 6. **Compare two papers.** Ask how the two studies tested delayed recall. Show a cited finding for each paper and explain how different methods limit the comparison.
 7. **Try a missing answer.** Ask for an unreported detail. Show what the selected passages do establish and where they fall short.
 8. **Remove a source.** Confirm that removing a paper also clears answers that used it. Verify that unaffected turns remain and the same history appears after refresh.
 
 ## 3. System architecture
 
-```mermaid
-flowchart LR
-    R["React and TypeScript workspace"] -->|"Local HTTP requests"| A["FastAPI"]
-    A -->|"Store requests and serve status"| D[("SQLite on local disk")]
-    A -->|"Notify worker of queued jobs"| W["One in-process worker"]
-    W --> I["Parse and index documents"]
-    W --> Q["Retrieve and answer questions"]
-    I -->|"Create embeddings"| O["Ollama on loopback"]
-    I -->|"Publish searchable passages"| D
-    Q -->|"Read scope and commit evidence and answer"| D
-    Q -->|"Embed query or generate answer"| O
-    I -->|"Read and clean up the staged upload"| S["Local upload staging"]
-```
+See the [system diagram and data flow](README.md#architecture) and the [answer sequence](docs/wiki/Architecture.md#how-an-answer-reaches-the-browser).
 
 ### Stack and boundaries
 
@@ -107,14 +95,14 @@ Add files as each feature reaches them. Keep the database, staged files, downloa
 | Record | Essential fields and relationships |
 | --- | --- |
 | Notebook | Stable ID, title, creation time. Seed a single notebook. |
-| Conversation | Stable ID and notebook ID. Seed the workspace conversation. |
+| Conversation | Stable ID and notebook ID. The initial chat is seeded. Each new chat gets its own ID, and its display title comes from the first submitted question. |
 | Document | Notebook ID, sanitized display name, detected file kind, content hash, indexing state, page count when available, parser version, and timestamps. |
 | Passage | Document ID, order, page or paragraph locator, optional heading, exact extracted text or offsets, normalized text, embedding bytes, dimension, and embedding model identity. |
 | Turn | Conversation ID, input text, immutable submitted scope, selected passage or two comparison IDs when applicable, client request ID, stage, and the final answer if one was accepted. |
-| Turn evidence | Turn and passage IDs, order, whether it was previewed or sent to the model, and final citation placement. This is also the dependency record for source deletion. |
+| Turn evidence | Ordered turn-to-passage references published before answer generation. This is also the dependency record for source deletion. |
 | Job | Work type, target ID, attempt and status, retry key if used, timestamps, and a safe error code. |
 
-Use foreign keys and index child references used for lookup and deletion. Enforce duplicate detection on notebook and content hash for admitted uploads. Use one vector format and record the model identity or digest plus dimension. If the embedding model changes, rebuild the index from stored searchable text before querying it with the new model.
+Use foreign keys and index child references used for lookup and deletion. Enforce duplicate detection on notebook and content hash for admitted uploads. Store one vector format with the model tag, digest, and dimension. The current rebuild workflow is to remove and re-upload affected files after an embedding model change.
 
 Use a numbered migration or equivalent schema version for the initial database. Open SQLite connections on the threads that use them, enable foreign keys on each connection, and issue parameterized queries. Keep transactions short. WAL permits readers and a writer to operate concurrently, with one writer at a time. [SQLite WAL](https://sqlite.org/wal.html) · [SQLite foreign keys](https://sqlite.org/foreignkeys.html)
 
@@ -144,12 +132,12 @@ User-authored text remains as entered, including any quotes pasted into question
 
 ### Accepted input and extraction
 
-1. **Admit and stage.** Accept multipart upload, stream to an app-owned temporary file, and cap bytes while reading. For a starting limit, use 15 MB per file and 100 PDF pages, then adjust against representative sources. Derive the storage name from an internal ID and keep the user-provided filename as display metadata.
-2. **Check and deduplicate.** Check the file type and expected structure, reject empty files, hash bytes during upload, and reuse the existing ready document for a matching upload. Return guidance for an existing indexing or failed item.
+1. **Admit and stage.** Stream a multipart upload to an app-owned temporary file with a 15 MiB cap. The parser limits PDFs to 100 pages. Derive the storage name from an internal ID and keep the sanitized user-provided filename as display metadata.
+2. **Check and deduplicate.** Check the file type and expected structure, reject empty files, hash bytes during upload, and reuse the existing source record for a matching upload. Its current status remains visible in Sources.
 3. **Extract.** Read PDF pages in order and store the one-based position in the file for citations. Decode UTF-8 text with or without a byte-order mark and retain paragraph or line locations. Try at least one two-column paper before claiming support for its reading order. Label scanned PDFs or text extraction failures explicitly. If only some pages have usable text, mark partial extraction with an honest warning. [pypdf text extraction](https://pypdf.readthedocs.io/en/stable/user/extract-text.html)
 4. **Preserve provenance.** Keep the extracted text that the reader will show. Use a separate normalized form for search. Collapse obvious whitespace noise and keep numbers, units, negation, headings, and source boundaries intact.
-5. **Chunk.** Prefer heading, paragraph, and sentence boundaries. Keep PDF location mapping unambiguous by making baseline chunks page-local. Pack up to roughly 150–180 embedding tokens, with a small 20–30 token overlap when a section exceeds one chunk. Allow shorter, complete paragraphs. Start with a maximum around 220 tokens including heading and special-token headroom. The Ollama MiniLM build documents a 256-token context. [MiniLM model details](https://ollama.com/library/all-minilm:22m)
-6. **Embed.** Use small batches, start with 8–16 passages per request, and disable silent truncation. Split inputs the embedding endpoint rejects and retry within a bounded size. Verify the batch length, vector dimensions, expected model identity, and finite values before committing. [Ollama embedding API](https://docs.ollama.com/api/embed)
+5. **Chunk.** Split within a PDF page or text paragraph, using chunks up to 540 characters with a short overlap. Prefer sentence or whitespace boundaries and keep the original locator on each chunk. [MiniLM model details](https://ollama.com/library/all-minilm:22m)
+6. **Embed.** Begin with batches of eight passages and disable silent truncation. Split inputs the embedding endpoint rejects for length. Verify batch length, vector dimensions, expected model identity, and finite values before committing. [Ollama embedding API](https://docs.ollama.com/api/embed)
 7. **Publish and clean up.** Commit passages, vectors, and the ready status together. Remove temporary uploads after successful processing and clean up failed or abandoned staging files owned by the app. Retain extracted passages and locations for citations.
 
 Choose a representative page and manually check that its stored locator and extracted text agree with the paper. Check chunk boundaries around an important qualification. When a result says “improved recall,” keep the measurement interval and population available so retrieval can distinguish it from a general conclusion.
@@ -175,7 +163,7 @@ Start with one inference request at a time, a low generation temperature, and sh
 | This passage | Load exactly that stored passage and bypass search. Surrounding text is available for reading in the UI. Support a broader request when the user chooses a broader scope. |
 | Compare two sources | Require two different ready sources. Search each source independently for the same topic and keep their evidence grouped. |
 
-For ordinary search, filter by notebook, submitted scope, and readiness **before ranking**. Embed a focused query, compute exact cosine similarity, start with the top eight candidates, and send approximately three to five distinct passages within the prompt budget. Deduplicate overlapping neighbors using their locations or repeated text. Include an adjacent passage selectively when the main result needs the study setup or qualifier. Assign separate citation IDs to any additional prompt passages.
+For ordinary search, filter by notebook, submitted scope, and readiness before ranking. Embed the query and compute exact cosine similarity. Shortlist up to five passages from the top eight candidates, filtering near-duplicates from the same document. The reader shows adjacent chunks when the user opens a citation.
 
 For comparisons, start with one or two relevant passages per paper. Ask for a finding from each source, then a comparison supported by those findings. A paper with unrelated or missing evidence gets an explicit gap. Compare populations, methods, units, and test intervals before characterizing outcomes as disagreement.
 
@@ -187,8 +175,8 @@ Exact terminology is part of evaluation. If semantic search reliably misses iden
 
 1. Establish the assistant's role, the question, and the permitted scope. Treat document text as untrusted evidence and give the model no browsing or execution tools.
 2. Build short evidence blocks with server-assigned IDs. Store the mapping to persistent passage IDs before generation so the frontend and backend agree about what the model saw.
-3. Ask for concise findings that preserve numbers, units, populations, time ranges, and uncertainty. Make interpretation explicit where appropriate. A passage that reports no data supports a missing-information statement only within the scope examined.
-4. Request one structured outcome, such as a supported answer or insufficient evidence. A supported answer is a small list of claim blocks, each with at least one evidence ID. A comparison also identifies which source supports each finding. Use Ollama's schema support and validate it independently in Python. [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs)
+3. Split the retrieved passages into numbered excerpts and ask the model for the IDs that answer the question. The text copied into the answer preserves the excerpt’s numbers, units, and qualifiers.
+4. Require structured excerpt IDs and a missing-evidence flag. Comparison uses a separate selection for each source. Validate Ollama's structured response in Python. [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs)
 5. Validate the response and every citation against the turn's evidence mapping and current source availability. Resolve display name, location, and excerpt in the backend from stored values. Keep generated citations and answer text hidden until validation finishes.
 6. If validation fails or Ollama times out, retain the passages and expose a generation error with retry. Use the insufficient-evidence state for an actual lack of support. Document text remains inert and display output is rendered as plain text or a restricted Markdown subset. [OWASP RAG security guidance](https://cheatsheetseries.owasp.org/cheatsheets/RAG_Security_Cheat_Sheet.html)
 
@@ -200,12 +188,15 @@ Keep JSON response shapes consistent, including stable IDs, stage, and timestamp
 
 | Method and path | Input and result |
 | --- | --- |
-| `GET /api/workspace` | Return the notebook and conversation IDs, document names, and each source's status. Keep document bodies out of this payload. |
+| `GET /api/workspace` | Return the notebook, chat list, and source statuses. Pass `conversation_id` to include a chat’s turns. |
+| `PUT /api/conversations/{id}` | Create a chat by its client-generated ID. Repeating the request keeps the same chat. |
+| `GET /api/runtime` | Check availability of the configured local models. |
+| `POST /api/samples` | Load the fictional sample sources. |
 | `POST /api/documents` | Accept one multipart upload. For a new job, return `202 Accepted` and a document status URL. Return an existing document reference for a duplicate. |
 | `GET /api/documents/{id}` | Return stage, extraction warning, page or passage count when known, and safe failure information. |
 | `DELETE /api/documents/{id}` | Remove the source and dependent generated output. Return affected turn IDs for UI invalidation. |
-| `GET /api/turns` | Return the persistent conversation ordered by turn. Allow simple pagination when history size justifies it. |
-| `POST /api/turns` | Accept question, requested scope, and client request ID. Validate IDs and scope, snapshot the source selection, and return `202 Accepted` with turn ID and status URL. |
+| `GET /api/turns` | Return one chat ordered by turn. An optional `conversation_id` selects the chat. |
+| `POST /api/turns` | Accept question, requested scope, client request ID, and optional conversation ID. Validate IDs and scope, snapshot the source selection, and return `202 Accepted` with turn ID and status URL. |
 | `GET /api/turns/{id}` | Return submitted scope, stage, evidence as soon as it is committed, and the final result when available. |
 | `POST /api/turns/{id}/retry` | Queue a new attempt for a retryable turn after rechecking its original scope. Return the same turn ID. |
 | `GET /api/passages/{id}` | Return exact extracted text, location, and available surrounding text. Return a missing-source error if the passage was deleted. |
@@ -217,8 +208,8 @@ Use `413` for an oversized upload, `415` for an unsupported format, `422` for in
 1. React adds the submitted question and polls the turn about once a second while it is active.
 2. The worker commits the ranked evidence and sets `evidence_ready` before making the generation request.
 3. The next poll displays clickable **Evidence found** previews. The evidence reader can open without waiting for the answer.
-4. The worker writes the answer and its citation relationships together, after validation. The UI folds early previews under **Evidence reviewed** and displays inline citations.
-5. A refresh reads the saved turn state and resumes polling if needed. Polling stops on success, insufficiency, failure, interruption, or removal. Back off on a connection failure and allow recovery. If evidence and answer arrive in the same poll, render both without a forced delay.
+4. The worker writes the validated answer with references to its evidence. The UI folds early previews under **Retrieved evidence** and displays inline citations.
+5. A refresh reads saved turn state. Workspace polling runs about every 850 ms while work in view is active and every four seconds when idle, with backoff on connection failure. When evidence and answer reach the browser in the same response, display both immediately.
 
 Use polling first for a short, reconnectable status contract. A future server-sent event stream can publish the same turn transitions.
 
@@ -226,13 +217,13 @@ Use polling first for a short, reconnectable status contract. A future server-se
 
 ### Workspace
 
-- **Header.** Small DocLens wordmark, notebook title, and local-processing indicator.
-- **Sources.** At desktop size, a rail around 220–240 px with upload, file status, selected-source checkbox, and remove action. Keep a source's availability and its selection visually distinct.
-- **Chat.** Flexible center column, a quiet empty state, and a composer pinned to the bottom of the workspace. Show search scope above the input, then save the submitted scope in the question header.
-- **Evidence reader.** Around 340–380 px when open on a wide desktop. Show the filename, PDF page or note locator, quote highlight, surrounding text, and **Ask about this passage**. Open as an overlay on a narrow laptop or as a full-width view on a phone. Preserve the composer draft and current chat position.
-- **Visual system.** Warm reading surfaces, a serif excerpt style, sans-serif interface text, teal for active controls, and a soft highlighter for the cited extract. Use system or locally packaged fonts so initial setup is sufficient for offline operation.
+- **Header.** The `MessageCircleMore` logo and DocLens name. On phones, the brand opens the sidebar.
+- **Sidebar.** Chats and Sources share the left sidebar, with independent list scrollbars. Chats contains **New chat** and the history. Sources contains upload, file status, bulk selection, a selection count, and per-file actions. The runtime indicator sits at the bottom.
+- **Chat.** Use the available center width. The bottom composer holds document upload, search scope, and send. The submitted scope appears with each question.
+- **Evidence reader.** Open a side panel on wide desktop screens and a drawer on narrower screens. Show the filename, location, excerpt, surrounding text, and **Ask about this passage**. Preserve the composer draft and current chat position.
+- **Visual system.** Use black, white, and gray, locally bundled interface fonts, and serif text for source excerpts.
 
-Opening a citation changes the reader. **Ask about this passage** moves focus to the existing composer and adds a removable scope chip while preserving the draft. Keep the chip visible until cleared or its source is removed. For comparison, choose **Compare with another source**, pick a second ready document, and confirm the topic in the composer. Return the result within the same chat.
+Opening a citation changes the reader. **Ask about this passage** moves focus to the existing composer and adds a removable scope indicator while preserving the draft. Keep the scope visible until cleared or its source is removed. For comparison, choose **Compare sources**, pick a second ready document, and enter the topic in the composer. Return the result within the same chat.
 
 ### UI states
 
