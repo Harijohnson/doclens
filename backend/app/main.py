@@ -1,0 +1,172 @@
+import os
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import FastAPI, File, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from app.api.schemas import Ask
+from app.errors import Problem, error_detail
+from app.ingestion.extract import MAX_BYTES
+from app.research.model import Ollama
+from app.storage.db import CONVERSATION, NOTEBOOK, Store
+from app.storage.workspace import (
+    admit, document_view, get_row, remove, retry_document, retry_turn, submit, turn_view,
+)
+from app.worker import Worker
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def create_app(data_dir=None, model=None):
+    store = Store(Path(data_dir or os.getenv("DOCLENS_DATA_DIR", ROOT / ".doclens")))
+    limit = max(1, int(os.getenv("DOCLENS_QUEUE_LIMIT", "16")))
+
+    @asynccontextmanager
+    async def lifespan(app):
+        store.initialize()
+        store.recover()
+        app.state.model = model if model is not None else Ollama()
+        worker = Worker(store, app.state.model)
+        app.state.worker = worker
+        worker.start()
+        try:
+            yield
+        finally:
+            worker.stop()
+            if model is None:
+                app.state.model.close()
+
+    app = FastAPI(title="DocLens", lifespan=lifespan)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+
+    @app.middleware("http")
+    async def validate_local_request(request: Request, call_next):
+        if request.url.path.startswith("/api/") and request.method not in {"GET", "HEAD", "OPTIONS"}:
+            origin = request.headers.get("origin")
+            expected = f"{request.url.scheme}://{request.headers['host']}"
+            if request.headers.get("sec-fetch-site") == "cross-site" or (origin and origin != expected):
+                return JSONResponse({"error": error_detail("invalid_request")}, status_code=403)
+            if request.url.path == "/api/documents":
+                length = request.headers.get("content-length")
+                if length is None or not length.isdecimal():
+                    return JSONResponse({"error": error_detail("invalid_request")}, status_code=411)
+                if int(length) > MAX_BYTES + 65536:
+                    return JSONResponse({"error": error_detail("too_large")}, status_code=413)
+        return await call_next(request)
+
+    @app.exception_handler(Problem)
+    def known_error(_request, error):
+        return JSONResponse({"error": error_detail(error.code)}, status_code=error.status)
+
+    @app.exception_handler(RequestValidationError)
+    def invalid_input(_request, _error):
+        return JSONResponse({"error": error_detail("invalid_request")}, status_code=422)
+
+    def accepted_turn(turn):
+        app.state.worker.wake.set()
+        return {**turn, "status_url": f"/api/turns/{turn['id']}"}
+
+    @app.get("/api/workspace")
+    def get_workspace():
+        with store.connect() as db:
+            notebook = get_row(db, "notebook", NOTEBOOK, "missing_source")
+            sources = db.execute("SELECT * FROM documents WHERE notebook_id = ? ORDER BY rowid", (NOTEBOOK,))
+            return {
+                "notebook": dict(notebook), "conversation_id": CONVERSATION,
+                "documents": [document_view(doc) for doc in sources],
+            }
+
+    @app.get("/api/runtime")
+    def runtime():
+        return app.state.model.status()
+
+    @app.post("/api/documents", status_code=202)
+    def upload(file: Annotated[UploadFile, File()]):
+        document, duplicate = admit(store, file.file, file.filename or "", limit)
+        app.state.worker.wake.set()
+        return JSONResponse(
+            {"document": document, "duplicate": duplicate, "status_url": f"/api/documents/{document['id']}"},
+            status_code=200 if duplicate else 202,
+        )
+
+    @app.post("/api/samples", status_code=202)
+    def load_samples():
+        documents = []
+        try:
+            for path in sorted((ROOT / "eval" / "sources").iterdir()):
+                if path.suffix in {".txt", ".pdf"}:
+                    with path.open("rb") as handle:
+                        documents.append(admit(store, handle, path.name, limit)[0])
+        finally:
+            app.state.worker.wake.set()
+        return {"documents": documents}
+
+    @app.get("/api/documents/{document_id}")
+    def get_document(document_id: str):
+        with store.connect() as db:
+            return document_view(get_row(db, "documents", document_id, "missing_source"))
+
+    @app.post("/api/documents/{document_id}/retry", status_code=202)
+    def retry_source(document_id: str):
+        document = retry_document(store, document_id, limit)
+        app.state.worker.wake.set()
+        return document
+
+    @app.delete("/api/documents/{document_id}")
+    def delete_source(document_id: str):
+        return {"affected_turn_ids": remove(store, document_id)}
+
+    @app.get("/api/turns")
+    def history():
+        with store.connect() as db:
+            rows = db.execute("SELECT * FROM turns WHERE conversation_id = ? ORDER BY rowid", (CONVERSATION,))
+            return {"turns": [turn_view(db, row) for row in rows]}
+
+    @app.post("/api/turns", status_code=202)
+    def ask(request: Ask):
+        return accepted_turn(submit(store, request, limit))
+
+    @app.get("/api/turns/{turn_id}")
+    def get_turn(turn_id: str):
+        with store.connect() as db:
+            return turn_view(db, get_row(db, "turns", turn_id, "missing_turn"))
+
+    @app.post("/api/turns/{turn_id}/retry", status_code=202)
+    def retry_answer(turn_id: str):
+        return accepted_turn(retry_turn(store, turn_id, limit))
+
+    @app.get("/api/passages/{passage_id}")
+    def passage_reader(passage_id: str):
+        with store.connect() as db:
+            passage = get_row(db, "passages", passage_id, "missing_source")
+            document = get_row(db, "documents", passage["document_id"], "missing_source")
+            neighbors = {
+                item["ordinal"]: {"text": item["exact_text"], "locator": item["locator"]}
+                for item in db.execute("""
+                    SELECT ordinal, locator, exact_text FROM passages
+                    WHERE document_id = ? AND ordinal IN (?, ?)
+                """, (document["id"], passage["ordinal"] - 1, passage["ordinal"] + 1))
+            }
+            return {
+                "id": passage_id, "document_id": document["id"], "name": document["name"],
+                "locator": passage["locator"], "text": passage["exact_text"],
+                "before": neighbors.get(passage["ordinal"] - 1), "after": neighbors.get(passage["ordinal"] + 1),
+            }
+
+    dist = ROOT / "frontend" / "dist"
+    if (dist / "index.html").is_file():
+        app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+
+        @app.get("/", include_in_schema=False)
+        def frontend():
+            return FileResponse(dist / "index.html")
+
+    return app
+
+
+app = create_app()

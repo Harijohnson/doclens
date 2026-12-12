@@ -1,0 +1,10 @@
+/Assignment - AI FDE.docx
+/.doclens/
+/.tools/
+__pycache__/
+.pytest_cache/
+.venv/
+/frontend/node_modules/
+/frontend/dist/
+/frontend/.vite/
+*.tsbuildinfo

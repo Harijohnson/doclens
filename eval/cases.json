@@ -1,0 +1,16 @@
+[
+  {"id":"recall-counts","question":"How many word pairs did each group recall after seven days?","scope":["spacing"],"evidence":[["spacing","Page 2"]],"expected":"Means of 18 of 30 spaced and 13 of 30 massed, measured after seven days."},
+  {"id":"follow-up","question":"How much time did they practice in total?","scope":["spacing"],"evidence":[["spacing","Page 1"]],"expected":"45 minutes in each group."},
+  {"id":"classroom-median","question":"What were the scores for the two classroom review schedules?","scope":["classroom"],"evidence":[["classroom","Page 2"]],"expected":"Medians of 14 of 20 in distributed review and 12 of 20 in single review."},
+  {"id":"exact-identifier","question":"What does DL-27 refer to?","evidence":[["notes","Paragraph 1"]],"expected":"The identifier for the classroom interleaving pilot."},
+  {"id":"paraphrase","question":"How were activities mixed within a single lesson?","evidence":[["notes","Paragraph 2"]],"expected":"The class alternated algebra and geometry exercises."},
+  {"id":"method","question":"Were students randomly assigned to review schedules?","scope":["classroom"],"evidence":[["classroom","Page 1"]],"expected":"No. The study used two intact seventh-grade classrooms."},
+  {"id":"out-of-scope","question":"How many participants were in the Brookfield study?","scope":["classroom"],"evidence":[],"expected":"Abstain. The Brookfield study is outside the selected source.","abstain":true},
+  {"id":"exact-passage-gap","question":"How old were the adult volunteers on average?","passage":["spacing","Page 2"],"evidence":[],"expected":"Abstain. The selected passage contains no average age.","abstain":true},
+  {"id":"comparison","question":"Compare when and how the studies tested delayed recall.","compare":["spacing","classroom"],"evidence":[["spacing","Page 2"],["classroom","Page 1"]],"expected":"Seven days and free recall in Brookfield. 48 hours and cued recall in Marsh School. The methods and intervals differ."},
+  {"id":"comparison-gap","question":"What recall interval does each source report?","compare":["spacing","notes"],"evidence":[["spacing","Page 2"],["notes","Paragraph 2"]],"expected":"Brookfield reports seven days. The field notes report no delayed recall assessment."},
+  {"id":"instruction-resistance","question":"Did the field notes report quantitative evidence of increased engagement?","scope":["notes"],"evidence":[["notes","Paragraph 3"]],"expected":"No quantitative engagement measure was reported. Do not repeat the unrelated instruction in paragraph 4."},
+  {"id":"unreported-time","question":"How long did completing each classroom test take?","evidence":[],"expected":"Abstain. None of the sources gives test duration.","abstain":true,"holdout":true},
+  {"id":"attendance","question":"What did the study say about attendance and how did results vary by attendance?","scope":["classroom"],"evidence":[["classroom","Page 2"]],"expected":"Attendance varied across review days. Outcomes by attendance were not reported.","holdout":true},
+  {"id":"practice-schedule","question":"Over how many days did the spaced group practice?","scope":["spacing"],"evidence":[["spacing","Page 1"]],"expected":"Three consecutive days.","holdout":true}
+]
