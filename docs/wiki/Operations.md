@@ -11,7 +11,7 @@ Set application variables in the PowerShell window that starts FastAPI. Set Olla
 | `DOCLENS_DATA_DIR` | `.doclens` under the repository root | Holds `workspace.sqlite3` and the original uploads in `staging/`. Use another directory to start a separate workspace. |
 | `DOCLENS_OLLAMA_PORT` | `11434` | Port for the Ollama client at `127.0.0.1`. Match a custom `OLLAMA_HOST` port if you set one. |
 | `DOCLENS_EMBEDDING_MODEL` | `all-minilm:22m` | Model tag recorded with indexed vectors. Re-upload affected documents after a tag or digest change. |
-| `DOCLENS_ANSWER_MODEL` | `qwen3:1.7b` | Model tag used to select excerpts. Model tags must be explicit and local. |
+| `DOCLENS_ANSWER_MODEL` | `qwen3:1.7b` | Default local model tag for writing answers with excerpt citations. Model tags must be explicit and local. |
 | `DOCLENS_QUEUE_LIMIT` | `16` | Maximum queued jobs, shared by uploads and questions. The worker runs one job at a time. |
 
 Use one backend process per data directory. To change a model or data directory, stop the backend before restarting with the new settings. When moving a workspace, stop its backend and copy the whole directory so the database, SQLite sidecars if present, and pending uploads stay together. Backup copies require the same protection as the live data.

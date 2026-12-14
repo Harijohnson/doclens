@@ -1,6 +1,6 @@
 # DocLens
 
-DocLens is a local research notebook for asking questions about PDFs and text notes. You can open matching passages while an answer is running. The link icons in the finished answer open Evidence and highlight the quoted text. From there, jump to the cited page of the original PDF or read the quote in its original TXT paragraph inside DocLens.
+DocLens is a local research notebook for asking questions about PDFs and text notes. You can open matching passages while an answer is running. The link icons in the finished answer open Evidence and highlight the cited source text. From there, jump to the cited page of the original PDF or read the source text in its original TXT paragraph inside DocLens.
 
 - Upload documents with the paperclip in the composer, the upload button in the sidebar, or drag and drop into **Documents**.
 - Search all ready sources, a selection, one cited passage, or two sources in comparison mode.
@@ -9,22 +9,24 @@ DocLens is a local research notebook for asking questions about PDFs and text no
 
 [User guide](docs/wiki/Home.md) · [Architecture and API](docs/wiki/Architecture.md) · [Operations and troubleshooting](docs/wiki/Operations.md) · [Security](SECURITY.md) · [Evaluation results](eval/RESULTS.md)
 
-## Results from the evaluated build
+## Current-build evaluation · 14 December 2026
 
-Measured on the target Windows laptop (four-core i5-1035G1, 8 GB RAM, CPU-only inference, Ollama 0.40.21) using the repeatable runner over 14 labeled questions on the fictional sample corpus.
+Re-ran all 14 labeled fictional cases on application commit `c5fbe3b`, including the free-written `direct_answer` generator introduced in `5b560c7`. The application, prompt, fixtures, and runner were unchanged during this run; documentation was updated separately. Measurements used the four-core Intel i5-1035G1 Windows laptop, 8 GB RAM, CPU-only inference, Ollama 0.40.21, `all-minilm:22m`, and `qwen3:1.7b`.
 
 | Measure | Result |
 | --- | --- |
-| Evidence stayed within the submitted scope | **14 of 14** cases |
-| Expected sources retrieved | **10 of 11** labeled locations; **2 of 2** comparison cases reached both sources |
-| Correct abstentions (up from 0 of 3 in the baseline) | **2 of 3** |
-| Time from question to first visible evidence | **1.66 s median** |
-| Time to a terminal answer | 29.24 s median (1.67–65.17 s range) |
-| Index all three sample sources | 2.72 s |
+| Retrieved evidence stayed within the submitted scope | **14 of 14** cases |
+| Full expected-location coverage | **11 of 11** labeled cases; **2 of 2** comparison cases |
+| Correct abstentions | **1 of 3** expected gaps |
+| Time from question to first visible evidence | **1.16 s median** across 14 cases with evidence |
+| Time to a terminal state | 62.82 s median (1.15–109.67 s range) |
+| Index all three sample sources | 4.92 s for eight passages |
 
-![DocLens evaluation results chart](docs/screenshots/eval-results.svg)
+![Current free-written generator evaluation, 14 December 2026](docs/screenshots/eval-results.svg)
 
-DocLens publishes retrieved passages as clickable evidence before the answer is generated, so reviewers see *where* the answer will come from in about 1.7 seconds. The full per-case results, failure notes, and earlier baselines are in [eval/RESULTS.md](eval/RESULTS.md); the fixture expectations are in [eval/cases.json](eval/cases.json). This is a small synthetic check, not a claim about general accuracy.
+These are retrieval, scope, abstention, and timing checks, not an answer-accuracy score. Manual review found an invented average age of **35 years** with a valid citation to a passage containing no age, plus answers with unrelated details and incomplete citation support. See [per-case observations and historical results](eval/RESULTS.md) and the [raw output with model digests and build/input hashes](eval/runs/2026-12-14-direct-answer.json).
+
+The earlier README table and chart described the 12 December excerpt-selection build. Those measurements are retained as historical results in [eval/RESULTS.md](eval/RESULTS.md), not as results for the submitted generator. This later re-run does not change what was measured at submission time. The six screenshots below remain historical UI examples.
 
 ## Quick start on Windows
 
@@ -90,7 +92,7 @@ flowchart TB
 
     subgraph Runtime["Local Ollama runtime"]
         Embed["all-minilm:22m<br/>Document and query embeddings"]
-        Generate["qwen3:1.7b<br/>Select excerpt IDs and flag missing evidence"]
+        Generate["qwen3:1.7b by default<br/>Write answer, cite excerpt IDs, flag gaps"]
     end
 
     Browser <-->|"Uploads, questions, polls and citations"| API
@@ -102,7 +104,7 @@ flowchart TB
     Index -->|"Publish passages and vectors"| Database
     Retrieve <-->|"Read saved scope · publish previews"| Database
     Retrieve <-->|"Query embedding"| Embed
-    Answer <-->|"Excerpts and selected IDs"| Generate
+    Answer <-->|"Excerpts · written answer, IDs and gaps"| Generate
     Answer -->|"Store answer, gap, or failure"| Database
 ```
 
@@ -112,7 +114,7 @@ flowchart TB
 2. **Index with locations.** The worker extracts text by PDF page or UTF-8 text paragraph. It retains extracted text for the reader and normalizes a separate copy for retrieval. Ollama embeds the passages with MiniLM. DocLens commits the passages and normalized float32 vectors before marking the source ready.
 3. **Save the question and scope.** FastAPI records the question, chat ID, and permitted ready sources with the answer job. The same request ID can safely recover an interrupted network submission when its payload matches. Later changes to source selection affect future questions.
 4. **Publish evidence first.** The worker searches only the recorded source IDs and uses exact cosine similarity. It keeps up to five distinct passages for ordinary search or up to two per source for a comparison. A passage-scoped question uses the selected passage directly. The worker stores evidence before calling the answer model, so links to matching passages can appear while the model runs.
-5. **Assemble and cite.** DocLens gives Qwen3 excerpts keyed by ID and asks it to select IDs or flag a gap. The backend verifies the IDs and the comparison sides. The Evidence panel highlights the cited text. PDF citations provide a direct link to the physical page in the saved upload. TXT citations show the original paragraph around the quote.
+5. **Write and cite.** DocLens gives the configured answer model excerpts keyed by ID and asks it to write an answer, cite excerpt IDs, and flag missing evidence. The backend checks the response schema, IDs, and comparison sides; these checks do not establish that every written claim is supported. The Evidence panel highlights the cited source text. PDF citations provide a direct link to the physical page in the saved upload. TXT citations show the original paragraph around the quote.
 6. **Keep state across refreshes.** FastAPI serves saved workspace state from SQLite. A generation failure leaves the retrieved evidence available for retry. Source removal clears affected answers, evidence, and DocLens's local upload copy. The user's questions and original file stay where they were.
 
 The [architecture wiki](docs/wiki/Architecture.md) expands on the API, the answer sequence, job recovery, and what a hosted deployment would require.
@@ -123,7 +125,7 @@ The table records what is implemented and where. The reasons behind these choice
 
 | Area | Choice in this repo | Where |
 | --- | --- | --- |
-| LLM | `qwen3:1.7b` through local Ollama for excerpt selection and answer writing. Optional cloud answer model through OpenRouter; the embedding model stays local. | `backend/app/research/providers.py`, [Answer provider settings](#answer-provider-settings) |
+| LLM | `qwen3:1.7b` through local Ollama for free-written answers with excerpt IDs. Optional cloud answer model through OpenRouter; the embedding model stays local. | `backend/app/research/providers.py`, [Answer provider settings](#answer-provider-settings) |
 | Embedding model | `all-minilm:22m` (384-dimensional float32) through local Ollama, embedded in batches of eight. | `backend/app/research/providers.py`, `backend/app/ingestion/extract.py` |
 | Vector storage | Passages and their vectors live in SQLite; retrieval is exact cosine similarity with NumPy — no separate vector database. | `backend/app/storage/db.py`, `backend/app/research/pipeline.py` |
 | Chunking | Chunks stay inside a PDF page or a TXT paragraph, up to 540 characters with overlap, split on sentence or whitespace boundaries, each keeping its one-based page/paragraph locator. | `backend/app/ingestion/extract.py`, [`plan.md` section 5](plan.md#5-document-ingestion) |
@@ -149,7 +151,9 @@ uv run --project backend --locked python eval/run.py --output .doclens/evaluatio
 
 The evaluation needs a ready Ollama server and an existing output directory. It creates an isolated notebook, runs 14 labeled questions, and writes retrieved locations, scope checks, abstention results, and timings. Add `--case recall-counts` to run a smaller check. See [measured results and limitations](eval/RESULTS.md) and [fixture expectations](eval/cases.json).
 
-## Screenshots from a live run
+## Historical screenshots
+
+All six captures below are retained as historical UI examples. They have not been refreshed or verified as examples of the current free-written generator and are not evidence for its answer quality. Some image files were replaced in later commits; file history alone does not establish which generator produced the visible answer.
 
 These screenshots were captured in Chrome against the local DocLens backend and Ollama. The [GovInfo pocket edition](https://www.govinfo.gov/content/pkg/CDOC-116sdoc3/pdf/CDOC-116sdoc3.pdf) was uploaded as a PDF, and the [Project Gutenberg Declaration of Independence](https://www.gutenberg.org/cache/epub/1/pg1.txt) was uploaded as plain text.
 
@@ -159,7 +163,7 @@ These screenshots were captured in Chrome against the local DocLens backend and 
 | [Linked PDF excerpt](docs/screenshots/citation-reader.png) | The Evidence panel highlights the two-year election interval and links directly to Page 7 of the original PDF. |
 | [Original TXT on mobile](docs/screenshots/mobile-passage-scope.png) | Evidence displays Paragraph 25 of the Declaration from the TXT upload and highlights the sentence cited in the answer. |
 
-### UI captures
+### Additional historical UI captures
 
 | Screenshot | What it shows |
 | --- | --- |
@@ -201,7 +205,7 @@ My working rules: give an agent one behaviour at a time with the constraints, th
 
 I judged the product the way a user would rather than the way a demo would: a quality product you can actually experience, not a wrapper that works only on paper. That pushed me to design the UI and UX deliberately and to evaluate real answers instead of just happy paths.
 
-The measured run in [`eval/RESULTS.md`](eval/RESULTS.md) shows retrieval stayed inside the submitted scope in all 14 cases and both comparison cases reached both sources, while correct abstentions improved from 0 of 3 in the earlier baseline to 2 of 3 in the current run. _[Add one or two sentences of your own: which failure case taught you the most and what you changed because of it — for example the invented average age, the missed abstentions, or the out-of-scope study answer.]_
+The historical excerpt-selection run in [`eval/RESULTS.md`](eval/RESULTS.md) stayed within retrieval scope in all 14 cases and abstained correctly in 2 of 3 expected gaps. Those results do not validate the free-written generator introduced in `5b560c7`. The earlier invented average age and missed abstentions show why valid citation IDs alone are insufficient: the written claims still need review against the source text. Current-build results are recorded separately with their raw output and build provenance.
 
 ### 5. With more time
 

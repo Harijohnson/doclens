@@ -14,11 +14,11 @@ Select or clear a document using its filename or checkbox. The checkbox above th
 | --- | --- |
 | Search the whole library | Choose **All ready documents** in the composer’s search menu. |
 | Search a subset | Select ready files under Documents, or choose **Ask about this document** from a file’s three-dot menu. |
-| Read the evidence | Select a link icon in the answer. Evidence highlights the quoted text. Use **Open PDF page** to jump to that page in the original PDF, or read the original TXT paragraph in the panel. |
+| Read the evidence | Select a link icon in the answer. Evidence highlights the cited source text. Use **Open PDF page** to jump to that page in the original PDF, or read the original TXT paragraph in the panel. |
 | Ask about one passage | Open a link and choose **Ask about this passage**. The composer shows the passage locator until you change the search. |
 | Compare papers | Choose **Compare documents** in a document’s action menu or **Compare two documents** in the search menu. Pick two ready documents, then ask a particular question about both. |
 
-Use **Review passages** while an answer is processing to open matching passages. The finished answer links to the passages used for its quotes. If the answer reports an evidence gap, check the document selection and try a more specific question.
+Use **Review passages** while an answer is processing to open matching passages. The finished answer links to its cited passages; review whether they support the written answer. If the answer reports an evidence gap, check the document selection and try a more specific question.
 
 Older documents may show a saved excerpt and a message asking for the original. Upload the same file again and reopen the citation to restore the PDF link or original TXT context. The restored file keeps its existing source and citation IDs.
 

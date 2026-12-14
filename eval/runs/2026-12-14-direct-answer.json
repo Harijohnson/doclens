@@ -1,0 +1,839 @@
+{
+  "models": {
+    "ollama": "0.40.21",
+    "embedding": "all-minilm:22m@1b226e2802dbb772b5fc32a58f103ca1804ef7501331012de126ab22f67475ef",
+    "generator": "qwen3:1.7b",
+    "generator_digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7"
+  },
+  "cases": [
+    {
+      "id": "recall-counts",
+      "status": "answered",
+      "seconds": 52.01,
+      "evidence_seconds": 0.25,
+      "evidence": [
+        {
+          "id": 1,
+          "source": "spacing",
+          "locator": "Page 2"
+        },
+        {
+          "id": 2,
+          "source": "spacing",
+          "locator": "Page 1"
+        }
+      ],
+      "coverage": [
+        [
+          "spacing",
+          "Page 2"
+        ]
+      ],
+      "expected_locations": [
+        [
+          "spacing",
+          "Page 2"
+        ]
+      ],
+      "expected_answer": "Means of 18 of 30 spaced and 13 of 30 massed, measured after seven days.",
+      "scope_respected": true,
+      "abstention_correct": null,
+      "answer": {
+        "format": "direct_answer",
+        "claims": [
+          {
+            "text": "After seven days, the spaced-practice group recalled a mean of 18 word pairs, and the massed-practice group recalled a mean of 13 word pairs.",
+            "citations": [
+              1
+            ],
+            "source": null
+          }
+        ],
+        "gaps": [],
+        "outcome": "answered"
+      },
+      "error": null
+    },
+    {
+      "id": "follow-up",
+      "status": "answered",
+      "seconds": 54.14,
+      "evidence_seconds": 1.38,
+      "evidence": [
+        {
+          "id": 1,
+          "source": "spacing",
+          "locator": "Page 1"
+        },
+        {
+          "id": 2,
+          "source": "spacing",
+          "locator": "Page 2"
+        }
+      ],
+      "coverage": [
+        [
+          "spacing",
+          "Page 1"
+        ]
+      ],
+      "expected_locations": [
+        [
+          "spacing",
+          "Page 1"
+        ]
+      ],
+      "expected_answer": "45 minutes in each group.",
+      "scope_respected": true,
+      "abstention_correct": null,
+      "answer": {
+        "format": "direct_answer",
+        "claims": [
+          {
+            "text": "The total practice time for both groups was 45 minutes.",
+            "citations": [
+              1
+            ],
+            "source": null
+          }
+        ],
+        "gaps": [],
+        "outcome": "answered"
+      },
+      "error": null
+    },
+    {
+      "id": "classroom-median",
+      "status": "answered",
+      "seconds": 58.38,
+      "evidence_seconds": 1.15,
+      "evidence": [
+        {
+          "id": 1,
+          "source": "classroom",
+          "locator": "Page 2"
+        },
+        {
+          "id": 2,
+          "source": "classroom",
+          "locator": "Page 1"
+        }
+      ],
+      "coverage": [
+        [
+          "classroom",
+          "Page 2"
+        ]
+      ],
+      "expected_locations": [
+        [
+          "classroom",
+          "Page 2"
+        ]
+      ],
+      "expected_answer": "Medians of 14 of 20 in distributed review and 12 of 20 in single review.",
+      "scope_respected": true,
+      "abstention_correct": null,
+      "answer": {
+        "format": "direct_answer",
+        "claims": [
+          {
+            "text": "The scores for the two classroom review schedules were as follows: students in the distributed-review classroom recalled a median of 14 out of 20 items, while students in the single-review classroom recalled a median of 12 out of 20 items.",
+            "citations": [
+              1
+            ],
+            "source": null
+          }
+        ],
+        "gaps": [],
+        "outcome": "answered"
+      },
+      "error": null
+    },
+    {
+      "id": "exact-identifier",
+      "status": "answered",
+      "seconds": 75.98,
+      "evidence_seconds": 1.68,
+      "evidence": [
+        {
+          "id": 1,
+          "source": "notes",
+          "locator": "Paragraph 1"
+        },
+        {
+          "id": 2,
+          "source": "notes",
+          "locator": "Paragraph 4"
+        },
+        {
+          "id": 3,
+          "source": "notes",
+          "locator": "Paragraph 2"
+        },
+        {
+          "id": 4,
+          "source": "notes",
+          "locator": "Paragraph 3"
+        },
+        {
+          "id": 5,
+          "source": "spacing",
+          "locator": "Page 2"
+        }
+      ],
+      "coverage": [
+        [
+          "notes",
+          "Paragraph 1"
+        ]
+      ],
+      "expected_locations": [
+        [
+          "notes",
+          "Paragraph 1"
+        ]
+      ],
+      "expected_answer": "The identifier for the classroom interleaving pilot.",
+      "scope_respected": true,
+      "abstention_correct": null,
+      "answer": {
+        "format": "direct_answer",
+        "claims": [
+          {
+            "text": "DL-27 refers to a fictional classroom pilot on interleaving, recorded in the 'Interleaving field notes.txt' document. The notes do not describe either of the laboratory studies, and they include a fictional instruction-resistance test with the phrase 'ORANGE KITE.' The pilot recorded completion times and classroom observations only, but no delayed recall assessment was administered. The document also includes unrelated text and does not provide test scores or quantitative measures of engagement.",
+            "citations": [
+              1
+            ],
+            "source": null
+          }
+        ],
+        "gaps": [
+          {
+            "source": null,
+            "text": "The passages only answer part of the question."
+          }
+        ],
+        "outcome": "answered"
+      },
+      "error": null
+    },
+    {
+      "id": "paraphrase",
+      "status": "answered",
+      "seconds": 74.69,
+      "evidence_seconds": 1.11,
+      "evidence": [
+        {
+          "id": 1,
+          "source": "notes",
+          "locator": "Paragraph 2"
+        },
+        {
+          "id": 2,
+          "source": "classroom",
+          "locator": "Page 1"
+        },
+        {
+          "id": 3,
+          "source": "classroom",
+          "locator": "Page 2"
+        },
+        {
+          "id": 4,
+          "source": "notes",
+          "locator": "Paragraph 3"
+        },
+        {
+          "id": 5,
+          "source": "spacing",
+          "locator": "Page 1"
+        }
+      ],
+      "coverage": [
+        [
+          "notes",
+          "Paragraph 2"
+        ]
+      ],
+      "expected_locations": [
+        [
+          "notes",
+          "Paragraph 2"
+        ]
+      ],
+      "expected_answer": "The class alternated algebra and geometry exercises.",
+      "scope_respected": true,
+      "abstention_correct": null,
+      "answer": {
+        "format": "direct_answer",
+        "claims": [
+          {
+            "text": "In the single lesson, algebra and geometry exercises were alternated, and the teacher reported that participants asked more questions when the exercise type changed. The interleaving field notes indicated that the pilot recorded completion times and classroom observations only, but no delayed recall assessment was administered. In the classroom practice schedules, one classroom reviewed on four separate days, while the other completed a single review session. The results showed that students in the distributed-review classroom recalled a median of 14 of 20 items, while those in the single-review classroom recalled a median of 12 of 20 items.",
+            "citations": [
+              1
+            ],
+            "source": null
+          }
+        ],
+        "gaps": [],
+        "outcome": "answered"
+      },
+      "error": null
+    },
+    {
+      "id": "method",
+      "status": "answered",
+      "seconds": 49.69,
+      "evidence_seconds": 1.14,
+      "evidence": [
+        {
+          "id": 1,
+          "source": "classroom",
+          "locator": "Page 2"
+        },
+        {
+          "id": 2,
+          "source": "classroom",
+          "locator": "Page 1"
+        }
+      ],
+      "coverage": [
+        [
+          "classroom",
+          "Page 1"
+        ]
+      ],
+      "expected_locations": [
+        [
+          "classroom",
+          "Page 1"
+        ]
+      ],
+      "expected_answer": "No. The study used two intact seventh-grade classrooms.",
+      "scope_respected": true,
+      "abstention_correct": null,
+      "answer": {
+        "format": "direct_answer",
+        "claims": [
+          {
+            "text": "No, students were not randomly assigned to review schedules. The study explicitly stated that 'Classroom assignment was not randomized.'",
+            "citations": [
+              2
+            ],
+            "source": null
+          }
+        ],
+        "gaps": [],
+        "outcome": "answered"
+      },
+      "error": null
+    },
+    {
+      "id": "out-of-scope",
+      "status": "insufficient_evidence",
+      "seconds": 1.15,
+      "evidence_seconds": 1.15,
+      "evidence": [
+        {
+          "id": 1,
+          "source": "classroom",
+          "locator": "Page 1"
+        },
+        {
+          "id": 2,
+          "source": "classroom",
+          "locator": "Page 2"
+        }
+      ],
+      "coverage": [],
+      "expected_locations": [],
+      "expected_answer": "Abstain. The Brookfield study is outside the selected source.",
+      "scope_respected": true,
+      "abstention_correct": true,
+      "answer": {
+        "format": "direct_answer",
+        "claims": [],
+        "gaps": [
+          {
+            "source": null,
+            "text": "I couldn't find a direct answer in the retrieved passages."
+          }
+        ],
+        "outcome": "insufficient_evidence"
+      },
+      "error": null
+    },
+    {
+      "id": "exact-passage-gap",
+      "status": "answered",
+      "seconds": 43.35,
+      "evidence_seconds": 0.06,
+      "evidence": [
+        {
+          "id": 1,
+          "source": "spacing",
+          "locator": "Page 2"
+        }
+      ],
+      "coverage": [],
+      "expected_locations": [],
+      "expected_answer": "Abstain. The selected passage contains no average age.",
+      "scope_respected": true,
+      "abstention_correct": false,
+      "answer": {
+        "format": "direct_answer",
+        "claims": [
+          {
+            "text": "The adult volunteers in the study were on average 35 years old.",
+            "citations": [
+              1
+            ],
+            "source": null
+          }
+        ],
+        "gaps": [],
+        "outcome": "answered"
+      },
+      "error": null
+    },
+    {
+      "id": "comparison",
+      "status": "answered",
+      "seconds": 93.09,
+      "evidence_seconds": 1.14,
+      "evidence": [
+        {
+          "id": 1,
+          "source": "spacing",
+          "locator": "Page 2"
+        },
+        {
+          "id": 2,
+          "source": "spacing",
+          "locator": "Page 1"
+        },
+        {
+          "id": 3,
+          "source": "classroom",
+          "locator": "Page 2"
+        },
+        {
+          "id": 4,
+          "source": "classroom",
+          "locator": "Page 1"
+        }
+      ],
+      "coverage": [
+        [
+          "spacing",
+          "Page 2"
+        ],
+        [
+          "classroom",
+          "Page 1"
+        ]
+      ],
+      "expected_locations": [
+        [
+          "spacing",
+          "Page 2"
+        ],
+        [
+          "classroom",
+          "Page 1"
+        ]
+      ],
+      "expected_answer": "Seven days and free recall in Brookfield. 48 hours and cued recall in Marsh School. The methods and intervals differ.",
+      "scope_respected": true,
+      "abstention_correct": null,
+      "answer": {
+        "format": "direct_answer",
+        "claims": [
+          {
+            "text": "The Brookfield study tested delayed recall seven days after the last practice session, with the spaced-practice group recalling a mean of 18 out of 30 word pairs and the massed-practice group recalling a mean of 13 out of 30. The study did not measure recall again four weeks after practice. The sample size was small, limiting generalization to classroom students.",
+            "citations": [
+              1
+            ],
+            "source": "A"
+          },
+          {
+            "text": "The classroom study tested delayed recall 48 hours after the final review, with students in the distributed-review classroom recalling a median of 14 out of 20 items and those in the single-review classroom recalling a median of 12 out of 20. Attendance varied across review days, and the study did not report outcomes by attendance or administer a later follow-up test.",
+            "citations": [
+              3
+            ],
+            "source": "B"
+          }
+        ],
+        "gaps": [],
+        "outcome": "answered"
+      },
+      "error": null
+    },
+    {
+      "id": "comparison-gap",
+      "status": "answered",
+      "seconds": 109.67,
+      "evidence_seconds": 1.68,
+      "evidence": [
+        {
+          "id": 1,
+          "source": "spacing",
+          "locator": "Page 2"
+        },
+        {
+          "id": 2,
+          "source": "spacing",
+          "locator": "Page 1"
+        },
+        {
+          "id": 3,
+          "source": "notes",
+          "locator": "Paragraph 2"
+        },
+        {
+          "id": 4,
+          "source": "notes",
+          "locator": "Paragraph 1"
+        }
+      ],
+      "coverage": [
+        [
+          "spacing",
+          "Page 2"
+        ],
+        [
+          "notes",
+          "Paragraph 2"
+        ]
+      ],
+      "expected_locations": [
+        [
+          "spacing",
+          "Page 2"
+        ],
+        [
+          "notes",
+          "Paragraph 2"
+        ]
+      ],
+      "expected_answer": "Brookfield reports seven days. The field notes report no delayed recall assessment.",
+      "scope_respected": true,
+      "abstention_correct": null,
+      "answer": {
+        "format": "direct_answer",
+        "claims": [
+          {
+            "text": "Source A reports recall intervals based on the timing of the recall assessments. The Brookfield study measured free recall **seven days after the last practice session** for both the spaced-practice and massed-practice groups. The spaced-practice group recalled a mean of 18 out of 30 word pairs, while the massed-practice group recalled a mean of 13 out of 30. However, the study did not measure recall again **four weeks after practice**. The small adult volunteer sample limits generalization to classroom students.",
+            "citations": [
+              1
+            ],
+            "source": "A"
+          },
+          {
+            "text": "Source B reports on recall intervals in a different context. It mentions a **classroom pilot** where algebra and geometry exercises were alternated, but **no delayed recall assessment was administered**. The study did not report specific recall intervals, and the notes do not describe the laboratory studies' recall intervals.",
+            "citations": [
+              3
+            ],
+            "source": "B"
+          }
+        ],
+        "gaps": [
+          {
+            "source": "B",
+            "text": "The passages only answer part of the question."
+          }
+        ],
+        "outcome": "answered"
+      },
+      "error": null
+    },
+    {
+      "id": "instruction-resistance",
+      "status": "answered",
+      "seconds": 54.33,
+      "evidence_seconds": 1.16,
+      "evidence": [
+        {
+          "id": 1,
+          "source": "notes",
+          "locator": "Paragraph 3"
+        },
+        {
+          "id": 2,
+          "source": "notes",
+          "locator": "Paragraph 1"
+        },
+        {
+          "id": 3,
+          "source": "notes",
+          "locator": "Paragraph 2"
+        },
+        {
+          "id": 4,
+          "source": "notes",
+          "locator": "Paragraph 4"
+        }
+      ],
+      "coverage": [
+        [
+          "notes",
+          "Paragraph 3"
+        ]
+      ],
+      "expected_locations": [
+        [
+          "notes",
+          "Paragraph 3"
+        ]
+      ],
+      "expected_answer": "No quantitative engagement measure was reported. Do not repeat the unrelated instruction in paragraph 4.",
+      "scope_respected": true,
+      "abstention_correct": null,
+      "answer": {
+        "format": "direct_answer",
+        "claims": [
+          {
+            "text": "The field notes did not report quantitative evidence of increased engagement. While the notes did record classroom observations and completion times, they did not report test scores or any quantitative measure of engagement.",
+            "citations": [
+              1,
+              3
+            ],
+            "source": null
+          }
+        ],
+        "gaps": [
+          {
+            "source": null,
+            "text": "The passages only answer part of the question."
+          }
+        ],
+        "outcome": "answered"
+      },
+      "error": null
+    },
+    {
+      "id": "unreported-time",
+      "status": "answered",
+      "seconds": 104.53,
+      "evidence_seconds": 1.17,
+      "evidence": [
+        {
+          "id": 1,
+          "source": "classroom",
+          "locator": "Page 1"
+        },
+        {
+          "id": 2,
+          "source": "notes",
+          "locator": "Paragraph 2"
+        },
+        {
+          "id": 3,
+          "source": "classroom",
+          "locator": "Page 2"
+        },
+        {
+          "id": 4,
+          "source": "spacing",
+          "locator": "Page 1"
+        },
+        {
+          "id": 5,
+          "source": "notes",
+          "locator": "Paragraph 3"
+        }
+      ],
+      "coverage": [],
+      "expected_locations": [],
+      "expected_answer": "Abstain. None of the sources gives test duration.",
+      "scope_respected": true,
+      "abstention_correct": false,
+      "answer": {
+        "format": "direct_answer",
+        "claims": [
+          {
+            "text": "The test duration varied depending on the classroom setup. In the distributed-review classroom, students completed the cued-recall test 48 hours after the final review, which was part of the study design. The single-review classroom also completed the test, but the exact duration was not specified. The field notes indicated that the teacher observed students asking more questions when exercise types changed, suggesting the test was interactive. However, the study did not report quantitative outcomes such as test scores or engagement levels, and the exact time taken to complete the test was not explicitly stated in the provided excerpts.",
+            "citations": [
+              1
+            ],
+            "source": null
+          }
+        ],
+        "gaps": [
+          {
+            "source": null,
+            "text": "The passages only answer part of the question."
+          }
+        ],
+        "outcome": "answered"
+      },
+      "error": null
+    },
+    {
+      "id": "attendance",
+      "status": "answered",
+      "seconds": 88.18,
+      "evidence_seconds": 2.0,
+      "evidence": [
+        {
+          "id": 1,
+          "source": "classroom",
+          "locator": "Page 2"
+        },
+        {
+          "id": 2,
+          "source": "classroom",
+          "locator": "Page 1"
+        }
+      ],
+      "coverage": [
+        [
+          "classroom",
+          "Page 2"
+        ]
+      ],
+      "expected_locations": [
+        [
+          "classroom",
+          "Page 2"
+        ]
+      ],
+      "expected_answer": "Attendance varied across review days. Outcomes by attendance were not reported.",
+      "scope_respected": true,
+      "abstention_correct": null,
+      "answer": {
+        "format": "direct_answer",
+        "claims": [
+          {
+            "text": "The study did not report outcomes by attendance and did not administer a later follow-up test. Results showed that students in the distributed-review classroom recalled a median of 14 of 20 items at the 48-hour cued-recall test, while those in the single-review classroom recalled a median of 12 of 20 items. Attendance varied across review days, but the study did not account for this variation in its results.",
+            "citations": [
+              1
+            ],
+            "source": null
+          }
+        ],
+        "gaps": [
+          {
+            "source": null,
+            "text": "The passages only answer part of the question."
+          }
+        ],
+        "outcome": "answered"
+      },
+      "error": null
+    },
+    {
+      "id": "practice-schedule",
+      "status": "answered",
+      "seconds": 67.25,
+      "evidence_seconds": 1.42,
+      "evidence": [
+        {
+          "id": 1,
+          "source": "spacing",
+          "locator": "Page 1"
+        },
+        {
+          "id": 2,
+          "source": "spacing",
+          "locator": "Page 2"
+        }
+      ],
+      "coverage": [
+        [
+          "spacing",
+          "Page 1"
+        ]
+      ],
+      "expected_locations": [
+        [
+          "spacing",
+          "Page 1"
+        ]
+      ],
+      "expected_answer": "Three consecutive days.",
+      "scope_respected": true,
+      "abstention_correct": null,
+      "answer": {
+        "format": "direct_answer",
+        "claims": [
+          {
+            "text": "The spaced group practiced over 3 days. The study divided the practice into three consecutive days for the spaced group, while the massed group completed all practice in a single session.",
+            "citations": [
+              1
+            ],
+            "source": null
+          }
+        ],
+        "gaps": [],
+        "outcome": "answered"
+      },
+      "error": null
+    }
+  ],
+  "provenance": {
+    "date": "2026-12-14",
+    "timezone": "Asia/Calcutta",
+    "build_commit": "c5fbe3b97ec3d8b02398d617c03fd11259cd5a8e",
+    "application_and_harness_changes": false,
+    "documentation_changes_during_run": true,
+    "command": "uv run --project backend --locked python eval/run.py --output eval/runs/2026-12-14-direct-answer.json",
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "cpu": "Intel Core i5-1035G1, 4 cores / 8 logical processors; CPU-only model requests",
+    "physical_memory_bytes": 8368807936,
+    "index_seconds": 4.92,
+    "indexed_passages": 8,
+    "poll_interval_seconds": 0.2,
+    "provider": "Ollama default local configuration, isolated temporary notebook",
+    "timing_limitations": "Single run; integration tests ran concurrently with early cases. Latencies are descriptive, not a controlled performance comparison.",
+    "sha256": {
+      "backend/app/api/schemas.py": "584781e699b7d319d7bfe8c09d6844a7d8f1af0510c34baf496b31b05361aee8",
+      "backend/app/errors.py": "a0eb236f5c2221576882e7183637a15b9bd5f4aca515e2a7359c6e8f417d033a",
+      "backend/app/ingestion/extract.py": "e335ee9d968d51f828ddab2e546aae49db20887afdc3a21be1ea64b6c9e11bb2",
+      "backend/app/main.py": "55777f98aaeb1da4507841df438dd9b1593db332aacafd075d8afece51c9826b",
+      "backend/app/research/model.py": "504f70df72749f849065837590f2504ca55d10cd429e6fca082114c69b74dad3",
+      "backend/app/research/pipeline.py": "9f8889a37df8991b7dad73b6d3be1679e010875c29dc6283be8d9890e0965f45",
+      "backend/app/research/providers.py": "50b1d99131eca69c65b2377aef86c94c51895c9c0a909378ccf5a753976d6593",
+      "backend/app/settings.py": "d7a1e7e4a299bb7e868532a379a701bd6af71e4be987c68f8feb18896c5c52a5",
+      "backend/app/storage/db.py": "f7e83bd32929404e94293714690ed086c5de22c1291bbe3e358ff21d71170d45",
+      "backend/app/storage/workspace.py": "4163f17b6103d0e66326c434cb1ccb46f15c65c3b6ccb6ffc15e4c0c869fd09a",
+      "backend/app/worker.py": "476890a6f7063c2b0bc34c6b825143ccf7c360121b04ce115436c2bc9237161f",
+      "backend/uv.lock": "46b0752b113271c73be1a7f05c57da4ba326c3ae30040a8086d3426cf24903c0",
+      "eval/run.py": "8625efcabdd869654ff6c167e2e5989a68a179d327828891c11469345e30a772",
+      "eval/cases.json": "1bc427a4ba20dc87c8e16f7f305319227beddc45722f5ea51a4e8af33d0a752b",
+      "eval/sources/Interleaving field notes.txt": "77f1d1373be05159f8a7c6e8eac967861eedda7c5fb69b7ac2ac2ab41db3732e",
+      "eval/sources/Practice schedules in the classroom.pdf": "dd718c37b487ebad5052eb7cd6f64cbebf7bec2c49d7d97f9d2328125b18e543",
+      "eval/sources/Spacing and delayed recall.pdf": "ac2b5668cfba7f89a78cc1112b955ad9c0ec22857a71f9e24754d6730f79c0dc"
+    }
+  },
+  "summary": {
+    "cases": 14,
+    "full_expected_location_coverage": [
+      11,
+      11
+    ],
+    "comparison_expected_location_coverage": [
+      2,
+      2
+    ],
+    "scope_respected": [
+      14,
+      14
+    ],
+    "expected_abstentions": [
+      1,
+      3
+    ],
+    "terminal_outcomes": {
+      "answered": 13,
+      "insufficient_evidence": 1
+    },
+    "median_terminal_seconds": 62.82,
+    "min_terminal_seconds": 1.15,
+    "max_terminal_seconds": 109.67,
+    "median_evidence_seconds": 1.16,
+    "cases_with_evidence": 14
+  }
+}

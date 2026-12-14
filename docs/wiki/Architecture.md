@@ -12,7 +12,7 @@
 | [`backend/app/storage/`](../../backend/app/storage/) | SQLite schema, source admission, immutable submitted scope, persisted jobs, retries, and removal. |
 | [`backend/app/worker.py`](../../backend/app/worker.py) | Claim and run one queued job at a time. Publish evidence and answers in separate transactions. |
 | [`backend/app/ingestion/extract.py`](../../backend/app/ingestion/extract.py) | PDF and TXT extraction, one-based page and paragraph locations, overlapping chunks, and embedding fallback. |
-| [`backend/app/research/`](../../backend/app/research/) | Ollama HTTP client, retrieval ranking, excerpt selection, and response validation. |
+| [`backend/app/research/`](../../backend/app/research/) | Model providers, retrieval ranking, free-written answer generation with excerpt IDs, and response validation. |
 | [`eval/`](../../eval/) | Fictional sources, question expectations, and the repeatable evaluation runner. |
 
 ## How an answer reaches the browser
@@ -38,8 +38,8 @@ sequenceDiagram
     A->>D: Read documents, chat list, and active chat history
     A-->>B: Links to matching passages are available
     opt Candidate excerpts are present
-        W->>O: Select numbered excerpts with Qwen3
-        O-->>W: Return structured excerpt IDs and missing-evidence flag
+        W->>O: Write an answer grounded in numbered excerpts
+        O-->>W: Return answer text, excerpt IDs and missing-evidence flag
     end
     W->>D: Validate and store answer, gap, or failure
     B->>A: Poll for the terminal turn state
@@ -64,7 +64,7 @@ A normal turn can use up to two earlier completed questions from the same chat t
 
 The worker indexes one PDF page or TXT paragraph at a time, splitting long sections into chunks near 540 characters with a short overlap. It uses small batches with Ollama’s embedding truncation disabled. Sections that exceed the model context are split further. Search checks the stored embedding identity before comparing vectors. The reader can display an exact passage without embedding a query.
 
-For ordinary search, the ranker considers the top eight cosine matches, filters near-duplicates from the same document, and keeps up to five. Comparison applies this procedure independently to each of two sources and keeps up to two per source. If the model flags missing evidence for a side, the answer displays an evidence gap for that side. Invalid excerpt IDs or mismatched sides fail validation, leaving retrieved evidence available to inspect or use for a retry.
+For ordinary search, the ranker considers the top eight cosine matches, filters near-duplicates from the same document, and keeps up to five. Comparison applies this procedure independently to each of two sources and keeps up to two per source. If the model flags missing evidence for a side, the answer displays an evidence gap for that side. Invalid excerpt IDs or mismatched sides fail validation, leaving retrieved evidence available to inspect or use for a retry. Schema and citation checks do not verify the factual support of the free-written answer. The diagram shows the default local answer provider; OpenRouter can replace the answer-generation call while embeddings remain local.
 
 ## Local API
 

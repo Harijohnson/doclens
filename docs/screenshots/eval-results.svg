@@ -1,100 +1,44 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="525" viewBox="0 0 960 525" role="img" aria-labelledby="title desc">
-  <title id="title">DocLens evaluation results</title>
-  <desc id="desc">Bar chart of the 14-case evaluation: evidence quality percentages and wall-clock latencies on the target laptop. Source: eval/RESULTS.md.</desc>
-
-  <rect width="960" height="525" fill="#ffffff"/>
-
-  <text x="40" y="34" font-family="Georgia, 'Times New Roman', serif" font-size="24" font-weight="bold" fill="#111111">DocLens evaluation — results at a glance</text>
-  <text x="40" y="56" font-family="'Segoe UI', Arial, sans-serif" font-size="13" fill="#666666">14 labeled questions over a fictional corpus · CPU-only inference on the Intel i5-1035G1 laptop</text>
-
-  <text x="40" y="88" font-family="Georgia, 'Times New Roman', serif" font-size="15" font-weight="bold" fill="#111111">Evidence quality — higher is better</text>
-
-  <!-- Panel A grid: 0 to 100 percent -->
-  <g stroke="#e5e5e5" stroke-width="1">
-    <line x1="340" y1="100" x2="340" y2="264"/>
-    <line x1="465" y1="100" x2="465" y2="264"/>
-    <line x1="590" y1="100" x2="590" y2="264"/>
-    <line x1="715" y1="100" x2="715" y2="264"/>
-    <line x1="840" y1="100" x2="840" y2="264"/>
-  </g>
-  <line x1="340" y1="264" x2="840" y2="264" stroke="#9a9a9a" stroke-width="1.5"/>
-
-  <g font-family="'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#666666" text-anchor="middle">
-    <text x="340" y="280">0%</text>
-    <text x="465" y="280">25%</text>
-    <text x="590" y="280">50%</text>
-    <text x="715" y="280">75%</text>
-    <text x="840" y="280">100%</text>
-  </g>
-
-  <!-- Panel A bars -->
-  <g font-family="'Segoe UI', Arial, sans-serif" font-size="12.5">
-    <text x="330" y="124" text-anchor="end" fill="#3a3a3a">Evidence stayed in submitted scope · 14/14</text>
-    <rect x="340" y="106" width="500" height="26" rx="3" fill="#333333"/>
-    <text x="850" y="123" fill="#333333">100%</text>
-
-    <text x="330" y="168" text-anchor="end" fill="#3a3a3a">Comparison reached both sources · 2/2</text>
-    <rect x="340" y="150" width="500" height="26" rx="3" fill="#333333"/>
-    <text x="850" y="167" fill="#333333">100%</text>
-
-    <text x="330" y="212" text-anchor="end" fill="#3a3a3a">Expected locations retrieved · 10/11</text>
-    <rect x="340" y="194" width="454.5" height="26" rx="3" fill="#333333"/>
-    <text x="804.5" y="211" fill="#333333">91%</text>
-
-    <text x="330" y="256" text-anchor="end" fill="#3a3a3a">Correct abstentions · 2/3</text>
-    <rect x="340" y="238" width="333.3" height="26" rx="3" fill="#333333"/>
-    <text x="683.3" y="255" fill="#333333">67%</text>
-  </g>
-
-  <!-- Terminal outcomes stacked bar -->
-  <text x="330" y="314" font-family="'Segoe UI', Arial, sans-serif" font-size="12.5" text-anchor="end" fill="#3a3a3a">Terminal outcomes · 9 / 4 / 1</text>
-  <rect x="340" y="296" width="321.4" height="26" rx="3" fill="#333333"/>
-  <rect x="661.4" y="296" width="142.9" height="26" fill="#8a8a8a"/>
-  <rect x="804.3" y="296" width="35.7" height="26" rx="3" fill="#c9c9c9"/>
-
-  <g font-family="'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#555555">
-    <rect x="40" y="336" width="12" height="12" fill="#333333"/>
-    <text x="58" y="346">answered (9)</text>
-    <rect x="170" y="336" width="12" height="12" fill="#8a8a8a"/>
-    <text x="188" y="346">insufficient evidence (4)</text>
-    <rect x="360" y="336" width="12" height="12" fill="#c9c9c9"/>
-    <text x="378" y="346">failed — retried from preserved evidence (1)</text>
-  </g>
-
-  <text x="40" y="374" font-family="Georgia, 'Times New Roman', serif" font-size="15" font-weight="bold" fill="#111111">Latency on the target laptop — lower is better</text>
-
-  <!-- Panel B grid: 0 to 32 seconds -->
-  <g stroke="#e5e5e5" stroke-width="1">
-    <line x1="340" y1="386" x2="340" y2="470"/>
-    <line x1="465" y1="386" x2="465" y2="470"/>
-    <line x1="590" y1="386" x2="590" y2="470"/>
-    <line x1="715" y1="386" x2="715" y2="470"/>
-    <line x1="840" y1="386" x2="840" y2="470"/>
-  </g>
-  <line x1="340" y1="470" x2="840" y2="470" stroke="#9a9a9a" stroke-width="1.5"/>
-
-  <g font-family="'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#666666" text-anchor="middle">
-    <text x="340" y="486">0s</text>
-    <text x="465" y="486">8s</text>
-    <text x="590" y="486">16s</text>
-    <text x="715" y="486">24s</text>
-    <text x="840" y="486">32s</text>
-  </g>
-
-  <!-- Panel B bars -->
-  <g font-family="'Segoe UI', Arial, sans-serif" font-size="12.5">
-    <text x="330" y="404" text-anchor="end" fill="#3a3a3a">First visible evidence (median)</text>
-    <rect x="340" y="390" width="25.9" height="20" rx="3" fill="#333333"/>
-    <text x="375.9" y="404" fill="#333333">1.66 s</text>
-
-    <text x="330" y="434" text-anchor="end" fill="#3a3a3a">Index three sample sources</text>
-    <rect x="340" y="420" width="42.5" height="20" rx="3" fill="#333333"/>
-    <text x="392.5" y="434" fill="#333333">2.72 s</text>
-
-    <text x="330" y="464" text-anchor="end" fill="#3a3a3a">Terminal answer (median)</text>
-    <rect x="340" y="450" width="456.9" height="20" rx="3" fill="#333333"/>
-    <text x="806.9" y="464" fill="#333333">29.24 s</text>
-  </g>
-
-  <text x="40" y="508" font-family="'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#777777">Source: eval/RESULTS.md (current run, 12 Dec 2026). Evidence-first delivery shows matching passages about 1.7 s after the question, while the answer is generated.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="610" viewBox="0 0 960 610" role="img" aria-labelledby="title desc">
+<title id="title">Current free-written generator evaluation, 14 December 2026</title>
+<desc id="desc">14 fictional cases on application commit c5fbe3b. Retrieval and abstention metrics do not measure factual answer accuracy. An age answer invented 35 years. Raw output: eval/runs/2026-12-14-direct-answer.json.</desc>
+<rect width="960" height="610" fill="white"/>
+<g font-family="Segoe UI, Arial, sans-serif" fill="#222">
+<text x="32" y="36" font-size="25" font-weight="bold">Free-written generator · 14 December 2026</text>
+<text x="32" y="61" font-size="14" >14 fictional cases · c5fbe3b · Qwen3 1.7B · CPU-only Intel i5-1035G1</text>
+<text x="32" y="91" font-size="16" font-weight="bold">Retrieval and abstention checks (higher is better)</text>
+<text x="320" y="133" font-size="13" text-anchor="end">Evidence stayed in scope · 14/14</text>
+<rect x="335" y="115" width="500" height="26" fill="#eee" rx="3"/>
+<rect x="335" y="115" width="500.00" height="26" fill="#333" rx="3"/>
+<text x="850" y="133" font-size="13" >100%</text>
+<text x="320" y="178" font-size="13" text-anchor="end">Comparison location coverage · 2/2</text>
+<rect x="335" y="160" width="500" height="26" fill="#eee" rx="3"/>
+<rect x="335" y="160" width="500.00" height="26" fill="#333" rx="3"/>
+<text x="850" y="178" font-size="13" >100%</text>
+<text x="320" y="223" font-size="13" text-anchor="end">Full expected-location coverage · 11/11</text>
+<rect x="335" y="205" width="500" height="26" fill="#eee" rx="3"/>
+<rect x="335" y="205" width="500.00" height="26" fill="#333" rx="3"/>
+<text x="850" y="223" font-size="13" >100%</text>
+<text x="320" y="268" font-size="13" text-anchor="end">Correct abstentions · 1/3</text>
+<rect x="335" y="250" width="500" height="26" fill="#eee" rx="3"/>
+<rect x="335" y="250" width="166.67" height="26" fill="#333" rx="3"/>
+<text x="850" y="268" font-size="13" >33%</text>
+<text x="32" y="322" font-size="14" >Terminal outcomes: 13 answered, 1 insufficient evidence</text>
+<text x="32" y="360" font-size="16" font-weight="bold">Observed latency (seconds; lower is better)</text>
+<text x="320" y="398" font-size="13" text-anchor="end">First evidence, median</text>
+<rect x="335" y="380" width="500" height="24" fill="#eee" rx="3"/>
+<rect x="335" y="380" width="8.29" height="24" fill="#333" rx="3"/>
+<text x="850" y="398" font-size="13" >1.16 s</text>
+<text x="320" y="436" font-size="13" text-anchor="end">Index three sources</text>
+<rect x="335" y="418" width="500" height="24" fill="#eee" rx="3"/>
+<rect x="335" y="418" width="35.14" height="24" fill="#333" rx="3"/>
+<text x="850" y="436" font-size="13" >4.92 s</text>
+<text x="320" y="474" font-size="13" text-anchor="end">Terminal state, median</text>
+<rect x="335" y="456" width="500" height="24" fill="#eee" rx="3"/>
+<rect x="335" y="456" width="448.71" height="24" fill="#333" rx="3"/>
+<text x="850" y="474" font-size="13" >62.82 s</text>
+<text x="335" y="500" font-size="12" >Latency scale: 0–70 seconds</text>
+<text x="32" y="538" font-size="15" font-weight="bold">No answer-accuracy score: the age case invented 35 years despite a valid citation.</text>
+<text x="32" y="565" font-size="14" >Scope and location coverage do not establish factual support or completeness.</text>
+<text x="32" y="590" font-size="12" >Source: eval/RESULTS.md and eval/runs/2026-12-14-direct-answer.json · 200 ms polling</text>
+</g>
 </svg>
