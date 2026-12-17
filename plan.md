@@ -65,7 +65,7 @@ See the [system diagram and data flow](README.md#architecture) and the [answer s
 | Frontend | React, TypeScript, Vite, and a small style sheet or locally installed components | Familiar stack. The design mostly needs a readable chat, accessible controls, and an evidence drawer. |
 | HTTP and validation | FastAPI and Pydantic | Typed boundaries that are easy to inspect through OpenAPI. |
 | PDF and notes | pypdf and Python's UTF-8 text decoding | Preserve page or paragraph locations through an uncomplicated first parser. |
-| Database | SQLite with versioned SQL migrations | One local file, transactional indexing and deletion, no database service to install. |
+| Database | SQLite with versioned SQL migrations | One local file, atomic indexing and deletion in a single-writer WAL setup (transactional in the SQLite sense, not multi-writer-safe), no database service to install. |
 | Vector search | Exact cosine similarity with NumPy | Transparent and inexpensive at the expected scale. Two thousand 384-dimensional float32 vectors occupy about 3 MB before metadata. |
 | Inference | Ollama installed natively on Windows | One local service for embedding and generation. Target CPU operation and measure actual performance. |
 | Orchestration | Direct Python functions and a small worker | The UI gives us the search scope and expected workflow directly. |

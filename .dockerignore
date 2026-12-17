@@ -1,0 +1,33 @@
+**/.git
+**/.gitignore
+**/.githooks
+**/.venv
+**/.pytest_cache
+**/__pycache__
+**/*.pyc
+**/node_modules
+**/dist
+**/.doclens
+**/.vite
+**/.DS_Store
+**/.vscode
+**/.idea
+
+# Repo-level artefacts not needed in image
+Assignment - AI FDE.docx
+plan.md
+docs/
+eval/
+SECURITY.md
+*.md
+!README.md
+
+# Backend
+backend/.venv
+backend/.pytest_cache
+backend/tests
+
+# Frontend
+frontend/node_modules
+frontend/dist
+frontend/.vite

@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+# DocLens pre-commit: keep README numbers honest.
+# Enable locally once with:  git config core.hooksPath .githooks
+set -e
+python scripts/check_readme.py
